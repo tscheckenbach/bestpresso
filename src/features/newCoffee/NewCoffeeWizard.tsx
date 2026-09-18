@@ -99,8 +99,17 @@ export function NewCoffeeWizard({ allProfiles, favoriteProfileSlots, onSetFavori
   // (14 writes for one bean form), instead of one write once the person pauses or moves on.
   const kvSaveTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
   const kvSavePending = useRef<WizardState | undefined>(undefined)
+  // Once the wizard is finished or discarded the KV entry is deleted; no pending or later debounced
+  // save may write it back (device test: the "saved" state re-created store/kaffee/wizard after DELETE).
+  const kvStopped = useRef(false)
+  const stopKvMirror = () => {
+    kvStopped.current = true
+    if (kvSaveTimer.current !== undefined) clearTimeout(kvSaveTimer.current)
+    kvSaveTimer.current = undefined
+    kvSavePending.current = undefined
+  }
   useEffect(() => {
-    if (boot !== 'ready') return
+    if (boot !== 'ready' || kvStopped.current) return
     kvSavePending.current = state
     if (kvSaveTimer.current !== undefined) clearTimeout(kvSaveTimer.current)
     kvSaveTimer.current = setTimeout(() => {
@@ -112,7 +121,7 @@ export function NewCoffeeWizard({ allProfiles, favoriteProfileSlots, onSetFavori
   // Flush a still-pending debounced save on unmount (closing the wizard right after the last edit,
   // inside the 1s window, must not lose it).
   useEffect(() => () => {
-    if (kvSaveTimer.current !== undefined && kvSavePending.current) void saveWizardResumeState(kvSavePending.current).catch(() => undefined)
+    if (!kvStopped.current && kvSaveTimer.current !== undefined && kvSavePending.current) void saveWizardResumeState(kvSavePending.current).catch(() => undefined)
   }, [])
 
   const run = async (action: () => Promise<void>) => {
@@ -128,7 +137,7 @@ export function NewCoffeeWizard({ allProfiles, favoriteProfileSlots, onSetFavori
   }
 
   const closeAndKeep = () => onClose()
-  const closeAndDiscard = () => { void discardWizardResumeState().catch(() => undefined); onClose() }
+  const closeAndDiscard = () => { stopKvMirror(); void discardWizardResumeState().catch(() => undefined); onClose() }
 
   // -- Step 1/2: bean + Omni -----------------------------------------------------------------------
   const goToOmni = () => run(async () => {
@@ -298,6 +307,7 @@ export function NewCoffeeWizard({ allProfiles, favoriteProfileSlots, onSetFavori
     })
     dispatch({ type: 'patchSave', patch: { savedProfileId: created.id } })
     setSavedProfile(created)
+    stopKvMirror()
     void discardWizardResumeState().catch(() => undefined)
     if (created.id && state.save.favoriteSlot !== undefined) {
       const ok = await onSetFavoriteSlot(created.id, state.save.favoriteSlot)

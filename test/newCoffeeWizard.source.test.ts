@@ -56,7 +56,7 @@ test('step 3 preselects the suggested base profile once ready, but never overrid
 
 test('the wizard-state KV mirror is debounced by >= 1s instead of writing on every keystroke (device test finding 6)', () => {
   assert.match(wizard, /kvSaveTimer\.current = setTimeout\(\(\) => \{[\s\S]*?\}, 1000\)/)
-  assert.match(wizard, /if \(kvSaveTimer\.current !== undefined && kvSavePending\.current\) void saveWizardResumeState\(kvSavePending\.current\)/, 'a pending save is flushed on unmount instead of dropped')
+  assert.match(wizard, /kvSaveTimer\.current !== undefined && kvSavePending\.current\) void saveWizardResumeState\(kvSavePending\.current\)/, 'a pending save is flushed on unmount instead of dropped')
 })
 
 test('taste selection dispatches a toggleTaste action instead of recomputing from a render-closure array (device test finding 9)', () => {
@@ -68,4 +68,12 @@ test('"Uebernehmen" appears only once in step 4 (footer only, not duplicated in 
   assert.equal([...wizard.matchAll(/newCoffee\.start\.apply/g)].length, 1, 'the apply key is referenced exactly once now that StartStep no longer renders its own button')
   const startStepBody = /function StartStep[\s\S]*?\n}/.exec(wizard)?.[0] ?? ''
   assert.doesNotMatch(startStepBody, /<button/, 'StartStep no longer renders a button of its own')
+})
+
+test('finishing or discarding stops the KV mirror so the deleted wizard state is not written back', () => {
+  const source = readFileSync(new URL('../src/features/newCoffee/NewCoffeeWizard.tsx', import.meta.url), 'utf8')
+  assert.match(source, /if \(boot !== 'ready' \|\| kvStopped\.current\) return/)
+  assert.match(source, /if \(!kvStopped\.current && kvSaveTimer\.current !== undefined/)
+  assert.match(source, /const closeAndDiscard = \(\) => \{ stopKvMirror\(\); void discardWizardResumeState\(\)/)
+  assert.match(source, /stopKvMirror\(\)\n\s+void discardWizardResumeState\(\)\.catch\(\(\) => undefined\)\n\s+if \(created\.id/)
 })
