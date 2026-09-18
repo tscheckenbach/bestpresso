@@ -29,6 +29,8 @@ export const newCoffeeEn = {
   'newCoffee.error.profileRequired': 'Choose a base profile first.',
   'newCoffee.error.saveNameRequired': 'Enter a name for the new variety.',
   'newCoffee.error.sensorNotFound': 'TDS sensor not found. Enter the value by hand.',
+  'newCoffee.error.sensorNoTds': 'TDS sensor returned no reading. Enter the value by hand.',
+  'newCoffee.error.unknownCode': 'Unknown error ({code}).',
   'newCoffee.error.favoriteSlotFailed': 'The profile was saved, but the favourite slot could not be set.',
 
   'newCoffee.bean.roaster': 'Roaster',

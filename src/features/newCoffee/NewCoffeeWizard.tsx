@@ -21,6 +21,7 @@ import {
   loadTriageFactors, loadWizardResumeState, measureTds, saveBeanAndBatch, saveMeasurementToShot, saveNewProfile,
   saveOmniToBatch, saveWizardResumeState,
 } from './newCoffeeOrchestrator.ts'
+import { translateWizardErrorMessage } from './newCoffeeError.ts'
 import { PROCESSING_CODES, ROAST_GRADE_CODES, WIZARD_STEPS, initialWizardState, newCoffeeReducer, roastAgeInputFromBean, type BeanDraft, type ProcessingCode, type RoastGradeCode, type WizardState } from './newCoffeeState.ts'
 import { beanDraftIsComplete } from './newCoffeeBean.ts'
 import { beverageWeightFromShot, flowSamplesFromShot, kaffeeRingTicks, shotDurationSeconds, shotIdFromStateEvent } from './newCoffeeShot.ts'
@@ -105,7 +106,7 @@ export function NewCoffeeWizard({ allProfiles, favoriteProfileSlots, onSetFavori
     try {
       await action()
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : String(caught))
+      setError(translateWizardErrorMessage(caught instanceof Error ? caught.message : String(caught)))
     } finally {
       setBusy(false)
     }
