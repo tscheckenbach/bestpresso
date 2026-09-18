@@ -30,6 +30,8 @@ export interface TriageFactors {
   eyHigh: number
   /** Ticks for one taste step (sour -> finer, bitter -> coarser). */
   tasteStepTicks: number
+  /** Median residual (hit - prediction) learned nightly on the VM from >= 3 finished coffees; 0 = seed. */
+  learnedStartOffset: number
 }
 
 export const SEED_TRIAGE_FACTORS: TriageFactors = {
@@ -46,6 +48,7 @@ export const SEED_TRIAGE_FACTORS: TriageFactors = {
   eyLow: 18,
   eyHigh: 22,
   tasteStepTicks: 1,
+  learnedStartOffset: 0,
 }
 
 /** Names in `kaffee.triage_parameter` (and the KV mirror) per factor. */
@@ -63,6 +66,7 @@ export const TRIAGE_PARAMETER_NAMES: Record<keyof TriageFactors, string> = {
   eyLow: 'ey_min',
   eyHigh: 'ey_max',
   tasteStepTicks: 'geschmack_schritt',
+  learnedStartOffset: 'start_versatz_gelernt',
 }
 
 /**
@@ -109,7 +113,7 @@ export const GO_NUTS_REFERENCE: TriageReference = {
   profileName: 'Extractamundo Dos!',
 }
 
-export type StartTermId = 'reference' | 'agtron' | 'age' | 'dose' | 'frozen'
+export type StartTermId = 'reference' | 'agtron' | 'age' | 'dose' | 'frozen' | 'learned'
 
 export interface StartTerm {
   id: StartTermId
@@ -155,6 +159,7 @@ export function startEstimate(input: StartInput, factors: TriageFactors = SEED_T
     age === undefined ? { id: 'age', ticks: 0, unknown: true } : { id: 'age', ticks: age },
     { id: 'dose', ticks: factors.dosePerGram * (dose - reference.dose) },
     { id: 'frozen', ticks: input.frozen ? factors.frozen : 0 },
+    { id: 'learned', ticks: factors.learnedStartOffset },
   ]
   const ticks = Math.round(terms.reduce((sum, term) => sum + term.ticks, 0))
   return { weber: ticksToValue(ticks), ticks, terms }
@@ -243,3 +248,9 @@ export function roastAgeDays(roastDate: string | undefined | null, now: Date = n
   const days = Math.round((today - roast) / 86_400_000)
   return days >= 0 ? days : undefined
 }
+
+/**
+ * Ticks as the VM contract counts them (`mahlgrad_striche`, `vorhersage_striche`): on the RING scale,
+ * number * 10 + tick ("1.0" -> 10, "0.8" -> 8). Weber values must be converted with the offset first.
+ */
+export const ringTicks = (ring: number) => valueToTicks(ring)

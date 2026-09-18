@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { weberToRing } from '../src/domain/grinder.ts'
-import { GO_NUTS_REFERENCE, SEED_TRIAGE_FACTORS, ageTicks, correctionStep, extractionYield, plateauFlow, roastAgeDays, startEstimate, triageFactorsFromStore } from '../src/domain/newCoffeeFormula.ts'
+import { GO_NUTS_REFERENCE, ringTicks, SEED_TRIAGE_FACTORS, ageTicks, correctionStep, extractionYield, plateauFlow, roastAgeDays, startEstimate, triageFactorsFromStore } from '../src/domain/newCoffeeFormula.ts'
 
 test('Go Nuts back-calculation: choked 0.5 -> 0.8, then 0.8 at 0.8 ml/s -> ring 1.0 (Weber 6.0)', () => {
   // Shot 1: ring 0.5 = Weber 5.5, 109 s, 0.1-0.4 ml/s -> choked rule, +3 ticks.
@@ -27,7 +27,7 @@ test('start estimate for the reference coffee is the reference itself', () => {
   const estimate = startEstimate({ agtronGround: 88.55, roastAgeDays: null, dose: 18 })
   assert.equal(estimate.weber, GO_NUTS_REFERENCE.weber)
   assert.equal(estimate.ticks, 60)
-  assert.deepEqual(estimate.terms.map((term) => term.id), ['reference', 'agtron', 'age', 'dose', 'frozen'])
+  assert.deepEqual(estimate.terms.map((term) => term.id), ['reference', 'agtron', 'age', 'dose', 'frozen', 'learned'])
   assert.equal(estimate.terms.find((term) => term.id === 'age')?.unknown, true)
 })
 
@@ -95,4 +95,13 @@ test('plateau flow averages flow while pressure is within 90 % of the peak', () 
   assert.equal(plateauFlow([]), undefined)
   assert.equal(extractionYield(9, 36, 18), 18)
   assert.equal(extractionYield(9, 36, 0), undefined)
+})
+
+test('learned start offset from the VM shifts the estimate; contract ticks count on the ring scale', () => {
+  const factors = triageFactorsFromStore({ start_versatz_gelernt: { wert: -2, einheit: 'Strich', vertrauen: 'mittel' } })
+  assert.equal(factors.learnedStartOffset, -2)
+  assert.equal(startEstimate({ agtronGround: 88.55, dose: 18 }, factors).weber, 5.8)
+  assert.equal(ringTicks(1.0), 10)
+  assert.equal(ringTicks(0.8), 8)
+  assert.equal(ringTicks(weberToRing(6.0)), 10)
 })
