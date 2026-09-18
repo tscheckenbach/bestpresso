@@ -451,6 +451,14 @@ export function useBrewingData() {
       return devices
     })
 
+    // Hands the persisted shot id to the live window ("TDS messen") - only while that window still shows
+    // THIS session's pull, so a newer pull can never be given an older shot's id or vice versa.
+    const settleLiveShotId = (session: LiveShotSession, shotId: string | undefined) => {
+      setLiveBrew((current) => current.startedAt === session.startedAt && !current.active
+        ? { ...current, shotId, shotIdPending: false }
+        : current)
+    }
+
     const schedulePersistedShotRefresh = (session: LiveShotSession, attempt = 0) => {
       if (latestShotRefreshTimeout !== null) window.clearTimeout(latestShotRefreshTimeout)
       latestShotRefreshTimeout = window.setTimeout(() => {
@@ -477,8 +485,14 @@ export function useBrewingData() {
             setModel((current) => ({ ...current, previousShot: domainShot }))
             setShotHistory((current) => [domainShot, ...current.filter((candidate) => candidate.id !== domainShot.id && candidate.id !== `live:${session.startedAt}`)])
             setPreviousShotStatus('loaded')
+            settleLiveShotId(session, shot.id)
           } else if (attempt < 2) schedulePersistedShotRefresh(session, attempt + 1)
-        }).catch(() => { if (!disposed && attempt < 2) schedulePersistedShotRefresh(session, attempt + 1) })
+          else settleLiveShotId(session, undefined)
+        }).catch(() => {
+          if (disposed) return
+          if (attempt < 2) schedulePersistedShotRefresh(session, attempt + 1)
+          else settleLiveShotId(session, undefined)
+        })
       }, 800 * (attempt + 1))
     }
 
@@ -545,6 +559,7 @@ export function useBrewingData() {
 
       const hasExtraction = points.some((point) => (point.pressure ?? 0) > 0.5 || (point.flow ?? 0) > 0.1)
       if (!isSuccessfulEspressoCompletion(elapsedMs, hasExtraction)) return
+      setLiveBrew((current) => current.startedAt === session.startedAt && !current.active ? { ...current, shotIdPending: true } : current)
       if (shouldPlayCompletionCue({ kind: session.kind, interrupted, elapsedMs, hasExtraction })) void playCompletionSound()
       const localShot = {
         profileSteps: session.profileSteps,

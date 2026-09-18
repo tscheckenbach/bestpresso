@@ -66,6 +66,23 @@ export const brewEn = {
   'brew.liveScreen.close': 'Close',
   'brew.liveScreen.runningAriaLabel': 'Running {name}',
 
+  // LiveTdsAction.tsx ("TDS messen" in the finished pull window)
+  'brew.liveTds.measure': 'Measure TDS',
+  'brew.liveTds.ariaLabel': 'Measure TDS of this pull with the DiFluid R2',
+  'brew.liveTds.waitingForShot': 'Saving pull…',
+  'brew.liveTds.measuring': 'Measuring…',
+  'brew.liveTds.saving': 'Saving…',
+  'brew.liveTds.retry': 'Try again',
+  'brew.liveTds.measureAgain': 'Measure again',
+  'brew.liveTds.measuringStatus': 'Measuring TDS with the R2…',
+  'brew.liveTds.savingStatus': 'TDS {tds} % - saving to this pull…',
+  'brew.liveTds.result': 'TDS {tds} % · EY {ey} %',
+  'brew.liveTds.error.sensorNotFound': 'R2 not found. Switch it on and keep it close to the tablet, then try again.',
+  'brew.liveTds.error.sensorNoTds': 'The R2 returned no TDS value. Check the sample and try again.',
+  'brew.liveTds.error.measureFailed': 'TDS measurement failed ({detail}).',
+  'brew.liveTds.error.saveFailed': 'TDS could not be saved to this pull ({detail}). Try again saves the same value.',
+  'brew.liveTds.error.shotMismatch': 'Decaid returned a different pull. Nothing was saved.',
+
   // LiveShotChart.tsx
   'brew.chart.live.ariaLabelWithWeight': 'Pressure, flow, yield weight, and temperature chart. Touch and hold to inspect.',
   'brew.chart.live.ariaLabelNoWeight': 'Pressure, flow, and temperature chart. Touch and hold to inspect.',

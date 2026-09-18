@@ -68,6 +68,23 @@ export const brewDe = {
   'brew.liveScreen.close': 'Schließen',
   'brew.liveScreen.runningAriaLabel': '{name} läuft',
 
+  // LiveTdsAction.tsx ("TDS messen" im Fenster des beendeten Bezugs)
+  'brew.liveTds.measure': 'TDS messen',
+  'brew.liveTds.ariaLabel': 'TDS dieses Bezugs mit dem DiFluid R2 messen',
+  'brew.liveTds.waitingForShot': 'Bezug wird gespeichert …',
+  'brew.liveTds.measuring': 'Messe …',
+  'brew.liveTds.saving': 'Speichere …',
+  'brew.liveTds.retry': 'Erneut versuchen',
+  'brew.liveTds.measureAgain': 'Erneut messen',
+  'brew.liveTds.measuringStatus': 'Messe TDS mit dem R2 …',
+  'brew.liveTds.savingStatus': 'TDS {tds} % – wird am Bezug gespeichert …',
+  'brew.liveTds.result': 'TDS {tds} % · EY {ey} %',
+  'brew.liveTds.error.sensorNotFound': 'R2 nicht gefunden. Schalte ihn ein, leg ihn nah ans Tablet und versuch es erneut.',
+  'brew.liveTds.error.sensorNoTds': 'Der R2 hat keinen TDS-Wert geliefert. Prüf die Probe und versuch es erneut.',
+  'brew.liveTds.error.measureFailed': 'TDS-Messung fehlgeschlagen ({detail}).',
+  'brew.liveTds.error.saveFailed': 'TDS konnte nicht am Bezug gespeichert werden ({detail}). „Erneut versuchen“ speichert denselben Wert.',
+  'brew.liveTds.error.shotMismatch': 'Decaid hat einen anderen Bezug geliefert. Nichts gespeichert.',
+
   // LiveShotChart.tsx
   'brew.chart.live.ariaLabelWithWeight': 'Diagramm für Druck, Durchfluss, Menge und Temperatur. Zum Prüfen berühren und halten.',
   'brew.chart.live.ariaLabelNoWeight': 'Diagramm für Druck, Durchfluss und Temperatur. Zum Prüfen berühren und halten.',

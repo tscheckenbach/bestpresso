@@ -8,6 +8,7 @@ import { toggleDimmedChartSeries } from './chartSeries'
 import { stageFocusedChartView } from './chartFocus'
 import { LiveBrewStages } from './LiveBrewStages'
 import { LiveShotChart } from './LiveShotChart'
+import { LiveTdsAction } from './LiveTdsAction'
 
 interface LiveBrewingScreenProps {
   model: BrewingScreenModel
@@ -36,6 +37,9 @@ export function LiveBrewingScreen({ model, liveBrew, stopPending, skipPending, a
 
   const profileName = liveBrew.profileName ?? profile?.name ?? t('brew.liveScreen.espressoFallbackName')
   const isCleaning = liveBrew.kind === 'cleaning'
+  // Only a finished, persisted espresso pull gets "TDS messen": the demo pull never has a Decaid shot id,
+  // and a short/aborted pull never enters the persisted-shot lookup (shotIdPending stays unset).
+  const showTds = !liveBrew.active && !isCleaning && (Boolean(liveBrew.shotId) || liveBrew.shotIdPending === true)
   const profileTargetYield = Number(profile?.targetYield)
   const targetYield = liveBrew.targetYield ?? (Number.isFinite(profileTargetYield) ? profileTargetYield : undefined)
   const weight = liveShotYield(liveBrew.scaleWeight, liveBrew.points)
@@ -66,7 +70,12 @@ export function LiveBrewingScreen({ model, liveBrew, stopPending, skipPending, a
         <div className="live-pull-header__actions">
           {liveBrew.active
             ? <button className="live-pull-action live-pull-action--stop" type="button" disabled={stopPending} onClick={onStop}>{stopPending ? t('brew.liveScreen.stopping') : t('brew.liveScreen.stop')}</button>
-            : <button className="live-pull-action live-pull-action--close" type="button" onClick={onDismiss} aria-label={t('brew.liveScreen.closeAriaLabel')}>{t('brew.liveScreen.close')}</button>}
+            : <>
+              {showTds && (liveBrew.shotId
+                ? <LiveTdsAction key={liveBrew.shotId} shotId={liveBrew.shotId} fallbackYield={weight} />
+                : <button className="live-pull-action live-pull-action--tds" type="button" disabled aria-label={t('brew.liveTds.ariaLabel')}>{t('brew.liveTds.waitingForShot')}</button>)}
+              <button className="live-pull-action live-pull-action--close" type="button" onClick={onDismiss} aria-label={t('brew.liveScreen.closeAriaLabel')}>{t('brew.liveScreen.close')}</button>
+            </>}
         </div>
       </div>
     </header>

@@ -145,6 +145,10 @@ export interface LiveBrewState {
   telemetryStartedAt?: number
   stageEvidence?: StageAdvanceEvidence[]
   stopReason?: string
+  /** Decaid id of this pull once it is confirmed persisted (matched to this session, never an older shot). */
+  shotId?: string
+  /** True from a successful espresso end until the persisted shot is found (or the lookup gives up). */
+  shotIdPending?: boolean
   active: boolean
   visible: boolean
   startedAt?: number
