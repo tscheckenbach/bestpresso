@@ -11,7 +11,7 @@ import type { BrewProfile } from '../../domain/brewing.ts'
 import { DEFAULT_GRINDER_OFFSET, formatGrinderSetting, weberToRing } from '../../domain/grinder.ts'
 import {
   correctionStep, extractionYield, GO_NUTS_REFERENCE, plateauFlow, roastAgeDays, SEED_TRIAGE_FACTORS,
-  startEstimate, type Correction, type CorrectionReason, type StartEstimate, type StartTermId, type Taste, type TriageFactors,
+  startEstimate, type Correction, type StartEstimate, type StartTermId, type Taste, type TriageFactors,
 } from '../../domain/newCoffeeFormula.ts'
 import { grinderReadout } from '../brew/grinderReadout.ts'
 import { useBestpressoPreferences } from '../settings/bestpressoPreferences.ts'
@@ -22,6 +22,7 @@ import {
   saveOmniToBatch, saveWizardResumeState,
 } from './newCoffeeOrchestrator.ts'
 import { translateWizardErrorMessage } from './newCoffeeError.ts'
+import { correctionReasoningText, formatStartTermValue } from './newCoffeeReasoning.ts'
 import { PROCESSING_CODES, ROAST_GRADE_CODES, WIZARD_STEPS, initialWizardState, newCoffeeReducer, roastAgeInputFromBean, type BeanDraft, type ProcessingCode, type RoastGradeCode, type WizardState } from './newCoffeeState.ts'
 import { beanDraftIsComplete } from './newCoffeeBean.ts'
 import { beverageWeightFromShot, flowSamplesFromShot, kaffeeRingTicks, shotDurationSeconds, shotIdFromStateEvent } from './newCoffeeShot.ts'
@@ -49,11 +50,6 @@ const START_TERM_KEY: Record<StartTermId, MessageKey> = {
   reference: 'newCoffee.start.term.reference', agtron: 'newCoffee.start.term.agtron', age: 'newCoffee.start.term.age',
   dose: 'newCoffee.start.term.dose', frozen: 'newCoffee.start.term.frozen',
   learned: 'newCoffee.start.term.learned',
-}
-const CORRECTION_REASON_KEY: Record<CorrectionReason, MessageKey> = {
-  choked: 'newCoffee.correction.reason.choked', flow: 'newCoffee.correction.reason.flow', flowCapped: 'newCoffee.correction.reason.flowCapped',
-  tasteSour: 'newCoffee.correction.reason.tasteSour', tasteBitter: 'newCoffee.correction.reason.tasteBitter',
-  onTarget: 'newCoffee.correction.reason.onTarget', noFlow: 'newCoffee.correction.reason.noFlow',
 }
 const TASTE_KEY: Record<Taste, MessageKey> = {
   sour: 'newCoffee.measure.taste.sour', bitter: 'newCoffee.measure.taste.bitter', separated: 'newCoffee.measure.taste.separated',
@@ -280,7 +276,7 @@ export function NewCoffeeWizard({ allProfiles, favoriteProfileSlots, onSetFavori
       {state.step === 'base' && <BaseStep dose={state.base.dose} targetYield={state.base.targetYield} frozen={state.base.frozen} profileId={state.base.profileId} allProfiles={allProfiles} suggestedName={suggestedProfile?.name} onChange={(patch) => dispatch({ type: 'patchBase', patch })} />}
       {state.step === 'start' && estimate && <StartStep estimate={estimate} offset={offset} grinder={grinder} applied={state.appliedWeber !== undefined} />}
       {state.step === 'measure' && <MeasureStep draft={state.measurement} dose={state.base.dose} onLoadLatest={() => void loadLatest()} onMeasureTds={() => void measureTdsNow()} onToggleTaste={toggleTaste} onPatch={(patch) => dispatch({ type: 'patchMeasurement', patch })} busy={busy} />}
-      {state.step === 'correction' && correction && <CorrectionStep correction={correction} offset={offset} />}
+      {state.step === 'correction' && correction && <CorrectionStep correction={correction} offset={offset} plateauFlow={state.measurement.plateauFlow} ey={state.measurement.ey} factors={factors} />}
       {state.step === 'save' && <SaveStep name={saveName} allProfiles={allProfiles} favoriteProfileSlots={favoriteProfileSlots} favoriteSlot={state.save.favoriteSlot} savedProfile={savedProfile} onChangeName={(name) => dispatch({ type: 'patchSave', patch: { newProfileName: name } })} onSelectSlot={(slot) => dispatch({ type: 'patchSave', patch: { favoriteSlot: slot } })} />}
     </div>
     <footer className="nc-footer">
@@ -392,7 +388,7 @@ function StartStep({ estimate, offset, grinder, applied }: { estimate: StartEsti
     <p className="nc-hint">{grinder ? t('newCoffee.start.grinder.found') : ''}</p>
     <ul className="nc-terms">
       {estimate.terms.map((term) => <li key={term.id} data-unknown={term.unknown === true}>
-        {translateKey(START_TERM_KEY[term.id])}: {term.unknown ? t('newCoffee.start.term.unknown') : `${term.ticks >= 0 ? '+' : ''}${formatDecimal(term.ticks, 2)}`}
+        {translateKey(START_TERM_KEY[term.id])}: {formatStartTermValue(term)}
       </li>)}
     </ul>
     {applied && <p className="nc-hint">{t('newCoffee.start.applied')}</p>}
@@ -429,13 +425,13 @@ function MeasureStep({ draft, dose, onLoadLatest, onMeasureTds, onToggleTaste, o
   </section>
 }
 
-function CorrectionStep({ correction, offset }: { correction: Correction; offset: number }) {
+function CorrectionStep({ correction, offset, plateauFlow: measuredFlow, ey, factors }: { correction: Correction; offset: number; plateauFlow?: number; ey?: number; factors: TriageFactors }) {
   const ring = weberToRing(correction.weber, offset)
   const readout = grinderReadout(formatGrinderSetting(ring), offset)
   return <section className="nc-panel">
     <h2>{t('newCoffee.step.correction')}</h2>
     <div className="nc-readout"><strong>{localizeDecimalText(readout.value)}</strong>{readout.subtext && <small>{readout.subtext}</small>}</div>
-    <p className="nc-hint">{t('newCoffee.correction.reasoning')}: {translateKey(CORRECTION_REASON_KEY[correction.reason])}</p>
+    <p className="nc-hint">{t('newCoffee.correction.reasoning')}: {correctionReasoningText(correction, { plateauFlow: measuredFlow, ey }, factors)}</p>
   </section>
 }
 
