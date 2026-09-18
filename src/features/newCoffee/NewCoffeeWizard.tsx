@@ -278,7 +278,7 @@ export function NewCoffeeWizard({ allProfiles, favoriteProfileSlots, onSetFavori
       {state.step === 'bean' && <BeanStep bean={state.bean} onChange={(patch) => dispatch({ type: 'patchBean', patch })} />}
       {state.step === 'omni' && <OmniStep agtronBean={state.omni.agtronBean} agtronGround={state.omni.agtronGround} onChange={(patch) => dispatch({ type: 'patchOmni', patch })} />}
       {state.step === 'base' && <BaseStep dose={state.base.dose} targetYield={state.base.targetYield} frozen={state.base.frozen} profileId={state.base.profileId} allProfiles={allProfiles} suggestedName={suggestedProfile?.name} onChange={(patch) => dispatch({ type: 'patchBase', patch })} />}
-      {state.step === 'start' && estimate && <StartStep estimate={estimate} offset={offset} grinder={grinder} applied={state.appliedWeber !== undefined} onApply={() => void applyStart()} busy={busy} />}
+      {state.step === 'start' && estimate && <StartStep estimate={estimate} offset={offset} grinder={grinder} applied={state.appliedWeber !== undefined} />}
       {state.step === 'measure' && <MeasureStep draft={state.measurement} dose={state.base.dose} onLoadLatest={() => void loadLatest()} onMeasureTds={() => void measureTdsNow()} onToggleTaste={toggleTaste} onPatch={(patch) => dispatch({ type: 'patchMeasurement', patch })} busy={busy} />}
       {state.step === 'correction' && correction && <CorrectionStep correction={correction} offset={offset} />}
       {state.step === 'save' && <SaveStep name={saveName} allProfiles={allProfiles} favoriteProfileSlots={favoriteProfileSlots} favoriteSlot={state.save.favoriteSlot} savedProfile={savedProfile} onChangeName={(name) => dispatch({ type: 'patchSave', patch: { newProfileName: name } })} onSelectSlot={(slot) => dispatch({ type: 'patchSave', patch: { favoriteSlot: slot } })} />}
@@ -383,12 +383,12 @@ function BaseStep({ dose, targetYield, frozen, profileId, allProfiles, suggested
   </section>
 }
 
-function StartStep({ estimate, offset, grinder, applied, onApply, busy }: { estimate: StartEstimate; offset: number; grinder?: Grinder; applied: boolean; onApply: () => void; busy: boolean }) {
+function StartStep({ estimate, offset, grinder, applied }: { estimate: StartEstimate; offset: number; grinder?: Grinder; applied: boolean }) {
   const ring = weberToRing(estimate.weber, offset)
   const readout = grinderReadout(formatGrinderSetting(ring), offset)
   return <section className="nc-panel">
     <h2>{t('newCoffee.step.start')}</h2>
-    <div className="nc-readout"><strong>{readout.value}</strong>{readout.subtext && <small>{readout.subtext}</small>}</div>
+    <div className="nc-readout"><strong>{localizeDecimalText(readout.value)}</strong>{readout.subtext && <small>{readout.subtext}</small>}</div>
     <p className="nc-hint">{grinder ? t('newCoffee.start.grinder.found') : ''}</p>
     <ul className="nc-terms">
       {estimate.terms.map((term) => <li key={term.id} data-unknown={term.unknown === true}>
@@ -396,7 +396,6 @@ function StartStep({ estimate, offset, grinder, applied, onApply, busy }: { esti
       </li>)}
     </ul>
     {applied && <p className="nc-hint">{t('newCoffee.start.applied')}</p>}
-    <button className="nc-button nc-button--primary" type="button" disabled={busy} onClick={onApply}>{t('newCoffee.start.apply')}</button>
   </section>
 }
 
@@ -435,7 +434,7 @@ function CorrectionStep({ correction, offset }: { correction: Correction; offset
   const readout = grinderReadout(formatGrinderSetting(ring), offset)
   return <section className="nc-panel">
     <h2>{t('newCoffee.step.correction')}</h2>
-    <div className="nc-readout"><strong>{readout.value}</strong>{readout.subtext && <small>{readout.subtext}</small>}</div>
+    <div className="nc-readout"><strong>{localizeDecimalText(readout.value)}</strong>{readout.subtext && <small>{readout.subtext}</small>}</div>
     <p className="nc-hint">{t('newCoffee.correction.reasoning')}: {translateKey(CORRECTION_REASON_KEY[correction.reason])}</p>
   </section>
 }

@@ -1,0 +1,21 @@
+// Source-level checks for NewCoffeeWizard.tsx, following the pattern grinderReadout.test.ts already uses
+// for BrewingPanel/ProfilesPanel/SettingsScreen: no DOM renderer is wired up for this project's plain
+// `node:test` runner, so component-level regressions in this file are guarded by asserting on its source
+// text instead of rendering it.
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import test from 'node:test'
+
+const wizard = readFileSync(new URL('../src/features/newCoffee/NewCoffeeWizard.tsx', import.meta.url), 'utf8')
+
+test('the big Weber readout is localized in both the start and the correction step (device test finding 2)', () => {
+  assert.match(wizard, /<strong>\{localizeDecimalText\(readout\.value\)\}<\/strong>/)
+  assert.equal([...wizard.matchAll(/<strong>\{localizeDecimalText\(readout\.value\)\}<\/strong>/g)].length, 2, 'StartStep and CorrectionStep both localize the readout')
+  assert.doesNotMatch(wizard, /<strong>\{readout\.value\}<\/strong>/, 'no unlocalized readout.value left in a <strong>')
+})
+
+test('"Uebernehmen" appears only once in step 4 (footer only, not duplicated in the step content) (device test finding 4)', () => {
+  assert.equal([...wizard.matchAll(/newCoffee\.start\.apply/g)].length, 1, 'the apply key is referenced exactly once now that StartStep no longer renders its own button')
+  const startStepBody = /function StartStep[\s\S]*?\n}/.exec(wizard)?.[0] ?? ''
+  assert.doesNotMatch(startStepBody, /<button/, 'StartStep no longer renders a button of its own')
+})
