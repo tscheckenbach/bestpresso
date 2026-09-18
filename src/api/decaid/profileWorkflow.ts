@@ -1,4 +1,5 @@
 import type { BrewProfile } from '../../domain/brewing.ts'
+import { formatGrinderSetting, parseGrinderSetting } from '../../domain/grinder.ts'
 import { VALUE_ADJUSTMENTS } from '../../domain/valueAdjustments.ts'
 import type { DecaidProfile, DecaidProfileRecord, DecaidWorkflowPatch } from './types.ts'
 
@@ -56,10 +57,12 @@ export const workflowValuesForProfile = (record: DecaidProfileRecord, profile: B
   const profileTemperature = Number(profile.temperature)
   const profileDose = Number(profile.dose)
   const profileYield = Number(profile.targetYield)
-  const profileGrindSetting = Number(profile.grindSetting)
+  const profileGrindSetting = parseGrinderSetting(profile.grindSetting)
   const temperature = Number.isFinite(profileTemperature) ? profileTemperature : Number(record.profile?.steps?.[0]?.temperature) || 92
   const dose = Number.isFinite(profileDose) ? profileDose : VALUE_ADJUSTMENTS.dose.defaultValue
-  const grinderSetting = String(Number.isFinite(profileGrindSetting) ? profileGrindSetting : VALUE_ADJUSTMENTS.grindSetting.defaultValue)
+  // Canonical one-decimal text ("1" -> "1.0") so re-selecting a profile or saving from the ruler
+  // ("1" via `String(value)`) always round-trips back to the stored grind setting exactly.
+  const grinderSetting = formatGrinderSetting(profileGrindSetting !== undefined ? profileGrindSetting : VALUE_ADJUSTMENTS.grindSetting.defaultValue)
   const usesStopAtWeight = profileUsesStopAtWeight(record.profile)
   const savedUserTarget = profileUserTargetYield(record.metadata)
   const targetYield = Number.isFinite(profileYield)
