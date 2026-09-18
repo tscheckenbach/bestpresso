@@ -65,14 +65,21 @@ export const workflowValuesForProfile = (record: DecaidProfileRecord, profile: B
   const targetYield = Number.isFinite(profileYield)
     ? profileYield > 0 ? profileYield : null
     : savedUserTarget === 0 ? null : savedUserTarget ?? profileTargetYield(record.profile) ?? null
+  // Keep per-step temperatures: shift every step by the offset between the chosen temperature and step 0.
+  const baseTemperature = Number(record.profile?.steps?.[0]?.temperature)
+  const temperatureOffset = Number.isFinite(baseTemperature) ? temperature - baseTemperature : 0
   const workflowProfile = {
     ...record.profile,
-    target_weight: targetYield,
-    steps: record.profile?.steps?.map((step) => ({ ...step, temperature })) ?? [],
+    // Decaid >= 0.8.6 rejects explicit nulls here; 0 disables stop-at-weight.
+    target_weight: targetYield ?? 0,
+    steps: record.profile?.steps?.map((step) => {
+      const stepTemperature = Number(step.temperature)
+      return { ...step, temperature: Number.isFinite(stepTemperature) ? Math.round((stepTemperature + temperatureOffset) * 10) / 10 : temperature }
+    }) ?? [],
   }
   const patch: DecaidWorkflowPatch = {
     profile: workflowProfile,
-    context: { grinderSetting, targetDoseWeight: dose, targetYield },
+    context: { grinderSetting, targetDoseWeight: dose, targetYield: targetYield ?? 0 },
   }
   const metadata: Record<string, unknown> = {
     ...(record.metadata ?? {}),
