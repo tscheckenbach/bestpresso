@@ -33,7 +33,18 @@ export interface DecaidProfile {
 }
 export interface DecaidProfileRecord { id?: string; parentId?: string | null; profile?: DecaidProfile; visibility?: string; metadata?: Record<string, unknown> | null; isDefault?: boolean }
 export type FavoriteAssignments = Record<string, string | null>
-export interface DecaidWorkflowContext { targetDoseWeight?: number | null; targetYield?: number | null; grinderSetting?: string | null }
+export interface DecaidWorkflowContext {
+  targetDoseWeight?: number | null
+  targetYield?: number | null
+  grinderSetting?: string | null
+  /** ID of a managed Grinder entity (`/api/v1/grinders`). */
+  grinderId?: string | null
+  grinderModel?: string | null
+  /** ID of a managed BeanBatch entity (`/api/v1/bean-batches`). */
+  beanBatchId?: string | null
+  coffeeName?: string | null
+  coffeeRoaster?: string | null
+}
 export interface DecaidWorkflow {
   name?: string
   profile?: DecaidProfile
@@ -160,5 +171,14 @@ export interface ShotMeasurement {
   }
   scale?: { weight?: number; weightFlow?: number }
 }
-export interface ShotRecord { id?: string; timestamp?: string; workflow?: DecaidWorkflow; measurements?: ShotMeasurement[]; annotations?: { actualYield?: number | null; actualDoseWeight?: number | null; extras?: Record<string, unknown> | null } | null; stopReason?: string | null; metadata?: Record<string, unknown> | null }
+export interface ShotAnnotations {
+  actualDoseWeight?: number | null
+  actualYield?: number | null
+  drinkTds?: number | null
+  drinkEy?: number | null
+  enjoyment?: number | null
+  espressoNotes?: string | null
+  extras?: Record<string, unknown> | null
+}
+export interface ShotRecord { id?: string; timestamp?: string; workflow?: DecaidWorkflow; measurements?: ShotMeasurement[]; annotations?: ShotAnnotations | null; stopReason?: string | null; metadata?: Record<string, unknown> | null }
 export interface PaginatedShots { items: ShotRecord[]; total: number; limit: number; offset: number }
