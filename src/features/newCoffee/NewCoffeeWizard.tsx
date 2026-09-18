@@ -47,6 +47,7 @@ const ROAST_GRADE_KEY: Record<Exclude<RoastGradeCode, ''>, MessageKey> = {
 const START_TERM_KEY: Record<StartTermId, MessageKey> = {
   reference: 'newCoffee.start.term.reference', agtron: 'newCoffee.start.term.agtron', age: 'newCoffee.start.term.age',
   dose: 'newCoffee.start.term.dose', frozen: 'newCoffee.start.term.frozen',
+  learned: 'newCoffee.start.term.learned',
 }
 const CORRECTION_REASON_KEY: Record<CorrectionReason, MessageKey> = {
   choked: 'newCoffee.correction.reason.choked', flow: 'newCoffee.correction.reason.flow', flowCapped: 'newCoffee.correction.reason.flowCapped',

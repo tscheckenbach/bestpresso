@@ -73,6 +73,7 @@ export const newCoffeeEn = {
   'newCoffee.start.term.age': 'Roast age',
   'newCoffee.start.term.dose': 'Dose',
   'newCoffee.start.term.frozen': 'Frozen',
+  'newCoffee.start.term.learned': 'Learned offset (VM)',
   'newCoffee.start.term.unknown': 'unknown, 0',
   'newCoffee.start.grinder.found': 'EG-1 grinder found in Decaid.',
   'newCoffee.start.grinder.created': 'EG-1 grinder created in Decaid.',

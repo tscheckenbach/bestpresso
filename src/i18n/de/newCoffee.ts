@@ -73,6 +73,7 @@ export const newCoffeeDe = {
   'newCoffee.start.term.age': 'Röstalter',
   'newCoffee.start.term.dose': 'Dosis',
   'newCoffee.start.term.frozen': 'Gefroren',
+  'newCoffee.start.term.learned': 'Gelernter Versatz (VM)',
   'newCoffee.start.term.unknown': 'unbekannt, 0',
   'newCoffee.start.grinder.found': 'EG-1-Mühle in Decaid gefunden.',
   'newCoffee.start.grinder.created': 'EG-1-Mühle in Decaid angelegt.',

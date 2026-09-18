@@ -7,6 +7,7 @@
 // needed here. `annotations.extras.kaffee` additionally carries the fields from the kaffee metadata
 // contract (coordinator note 2026-09-18) for the future VM-mirror plugin.
 import type { ShotAnnotations, ShotMeasurement, ShotRecord, ShotStateEvent } from '../../api/decaid/types.ts'
+import { ringTicks } from '../../domain/newCoffeeFormula.ts'
 import type { FlowSample, Taste } from '../../domain/newCoffeeFormula.ts'
 import { EG1_MOTOR_RPM } from './newCoffeeGrinder.ts'
 
@@ -33,13 +34,8 @@ export function shotIdFromStateEvent(event: Pick<ShotStateEvent, 'shotId' | 'tim
   return event.shotId && Number.isFinite(Date.parse(event.timestamp ?? '')) ? event.shotId : undefined
 }
 
-/**
- * Ring-scale ticks (kaffee metadata contract: number*10+tick, "1.0" -> 10, "0.8" -> 8), computed locally
- * so this file does not touch `domain/newCoffeeFormula.ts`. The coordinator will swap this for the
- * `ringTicks` export that lands there with the formula's `learned` term (branch `neue-sorte`, f8f2142)
- * when merging; the arithmetic is identical.
- */
-export const kaffeeRingTicks = (ring: number) => Math.round(ring * 10)
+/** VM contract ticks on the ring scale ("1.0" -> 10); see `ringTicks` in the formula module. */
+export const kaffeeRingTicks = ringTicks
 
 export type KaffeeRolle = 'start' | 'korrektur' | 'routine' | 'test'
 export type KaffeeGeschmack = 'sauer' | 'bitter' | 'sauer_und_bitter' | 'ausgewogen' | 'flach' | 'adstringierend'
