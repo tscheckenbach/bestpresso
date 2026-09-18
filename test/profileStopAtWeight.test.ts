@@ -37,8 +37,8 @@ test('a profile target weight is the sole stop-at-weight authority', () => {
 
 test('selecting a profile without stop at weight clears inherited yield targets', () => {
   const values = workflowValuesForProfile(record(null), domainProfile('—'))
-  assert.equal(values.patch.profile?.target_weight, null)
-  assert.equal(values.patch.context?.targetYield, null)
+  assert.equal(values.patch.profile?.target_weight, 0)
+  assert.equal(values.patch.context?.targetYield, 0)
   assert.equal(values.metadata.targetYield, null)
 })
 
@@ -59,8 +59,8 @@ test('saving a yield creates an explicit override for a profile without a progra
 
 test('saving zero disables brew by weight and persists that choice', () => {
   const values = workflowValuesForProfile(record(40), domainProfile('0'))
-  assert.equal(values.patch.profile?.target_weight, null)
-  assert.equal(values.patch.context?.targetYield, null)
+  assert.equal(values.patch.profile?.target_weight, 0)
+  assert.equal(values.patch.context?.targetYield, 0)
   assert.equal(values.metadata.targetYield, null)
   assert.equal(values.metadata[BESTPRESSO_TARGET_YIELD_OVERRIDE_KEY], 0)
 })
@@ -72,8 +72,8 @@ test('a saved zero keeps brew by weight disabled when the profile is selected ag
     [BESTPRESSO_TARGET_YIELD_OVERRIDE_KEY]: 0,
   }
   const values = workflowValuesForProfile(disabledRecord, domainProfile('—'))
-  assert.equal(values.patch.profile?.target_weight, null)
-  assert.equal(values.patch.context?.targetYield, null)
+  assert.equal(values.patch.profile?.target_weight, 0)
+  assert.equal(values.patch.context?.targetYield, 0)
   assert.equal(values.metadata[BESTPRESSO_TARGET_YIELD_OVERRIDE_KEY], 0)
 })
 

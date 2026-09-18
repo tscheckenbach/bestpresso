@@ -2,6 +2,8 @@
 <html lang="en">
   <head>
     <script>(function(){function at(n){n=Math.trunc(n)||0;if(n<0)n+=this.length;if(n<0||n>=this.length)return undefined;return this[n]}for(const C of [Array,String]){if(!C.prototype.at)Object.defineProperty(C.prototype,"at",{value:at,writable:true,configurable:true})}})();</script>
+    <!-- Android System WebView 91 (e.g. Teclast P85Pro) lacks structuredClone (98), Object.hasOwn (93) and crypto.randomUUID (92). -->
+    <script>(function(){var d=function(o,k,v){Object.defineProperty(o,k,{value:v,writable:true,configurable:true})};if(typeof structuredClone!=="function")d(window,"structuredClone",function c(v){if(v===null||typeof v!=="object")return v;if(v instanceof Date)return new Date(v.getTime());if(v instanceof Map){var m=new Map();v.forEach(function(x,k){m.set(c(k),c(x))});return m}if(v instanceof Set){var s=new Set();v.forEach(function(x){s.add(c(x))});return s}var r=Array.isArray(v)?[]:{};for(var k in v)if(Object.prototype.hasOwnProperty.call(v,k))r[k]=c(v[k]);return r});if(!Object.hasOwn)d(Object,"hasOwn",function(o,k){if(o==null)throw new TypeError("Cannot convert undefined or null to object");return Object.prototype.hasOwnProperty.call(Object(o),k)});if(window.crypto&&!crypto.randomUUID&&crypto.getRandomValues)d(crypto,"randomUUID",function(){var b=crypto.getRandomValues(new Uint8Array(16));b[6]=b[6]&15|64;b[8]=b[8]&63|128;var h=[];for(var i=0;i<16;i++)h.push((b[i]+256).toString(16).slice(1));return h.slice(0,4).join("")+"-"+h.slice(4,6).join("")+"-"+h.slice(6,8).join("")+"-"+h.slice(8,10).join("")+"-"+h.slice(10).join("")})})();</script>
     <meta charset="UTF-8" />
     <meta name="theme-color" content="#171717" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
