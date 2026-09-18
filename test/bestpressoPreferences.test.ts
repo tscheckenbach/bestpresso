@@ -29,6 +29,7 @@ test('water warning preferences remain ordered and within the reservoir control 
     clockFormat: 'device',
     screensaverBrightness: 7,
     language: 'auto',
+    grinderOffset: 5,
   })
   const maximum = normalizeBestpressoPreferences({ waterCriticalLevelMl: 9_000, waterWarningLevelMl: 9_000 })
   assert.equal(maximum.waterCriticalLevelMl, 1_999)
@@ -93,4 +94,10 @@ test('immediate settings actions preserve unrelated unsaved drafts', () => {
   assert.match(state, /enablePlugin\(id, next\), refreshPlugins/)
   assert.match(state, /createWakeSchedule\(schedule\), refreshPresence/)
   assert.match(state, /presence: \{\s*\.\.\.current\.presence,\s*schedules: presence\.schedules/s)
+})
+
+test('EG-1 grinder offset defaults to 5.0 and is normalized to one tick', () => {
+  assert.equal(normalizeBestpressoPreferences(undefined).grinderOffset, 5)
+  assert.equal(normalizeBestpressoPreferences({ grinderOffset: 4.46 }).grinderOffset, 4.5)
+  assert.equal(normalizeBestpressoPreferences({ grinderOffset: 'x' }).grinderOffset, 5)
 })

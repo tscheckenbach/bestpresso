@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { DEFAULT_GRINDER_OFFSET, normalizeGrinderOffset } from '../../domain/grinder.ts'
 import type { TemperatureUnit } from '../../domain/temperature'
 import { resolveLanguage, setActiveLanguage, type LanguagePreference } from '../../i18n/index.ts'
 import type { ClockFormat } from '../sleep/deviceTime'
@@ -15,6 +16,8 @@ export interface BestpressoPreferences {
   clockFormat: ClockFormat
   screensaverBrightness: number
   language: LanguagePreference
+  /** EG-1: Weber value from burr lock = ring value + this offset. */
+  grinderOffset: number
 }
 
 export const BESTPRESSO_PREFERENCES_KEY = 'bestpresso.preferences.v1'
@@ -30,6 +33,7 @@ export const DEFAULT_BESTPRESSO_PREFERENCES: BestpressoPreferences = {
   clockFormat: 'device',
   screensaverBrightness: 7,
   language: 'auto',
+  grinderOffset: DEFAULT_GRINDER_OFFSET,
 }
 
 const finiteRange = (value: unknown, fallback: number) => {
@@ -58,6 +62,7 @@ export function normalizeBestpressoPreferences(value: unknown): BestpressoPrefer
     temperatureUnit,
     clockFormat: candidate.clockFormat === '12h' || candidate.clockFormat === '24h' ? candidate.clockFormat : 'device',
     language: candidate.language === 'en' || candidate.language === 'de' ? candidate.language : 'auto',
+    grinderOffset: normalizeGrinderOffset(candidate.grinderOffset),
   }
 }
 
