@@ -26,6 +26,9 @@ function fakeDecaid() {
   const sensorExecuteQueue: Array<() => { status: number; body: unknown }> = []
   let nextId = 1
   const profiles = new Map<string, DecaidProfileRecord>()
+  // Set to an existing record to make the next POST /profiles simulate Decaid's content-hash dedup:
+  // it returns that record instead of minting a new id (device test finding 1).
+  let forceDuplicateProfile: DecaidProfileRecord | undefined
 
   const json = (status: number, body: unknown) => ({
     ok: status >= 200 && status < 300,
@@ -86,7 +89,9 @@ function fakeDecaid() {
     if (storeMatch && method === 'POST') { kv.set(storeMatch[1], body); return json(204, undefined) }
     if (storeMatch && method === 'DELETE') { kv.delete(storeMatch[1]); return json(200, { deleted: true }) }
 
+    if (path === '/profiles' && method === 'GET') return json(200, [...profiles.values()])
     if (path === '/profiles' && method === 'POST') {
+      if (forceDuplicateProfile) return json(201, forceDuplicateProfile)
       const created: DecaidProfileRecord = { id: `profile-${nextId++}`, ...(body as Record<string, unknown>) }
       profiles.set(created.id!, created)
       return json(201, created)
@@ -95,7 +100,10 @@ function fakeDecaid() {
     throw new Error(`fake fetch: unhandled ${method} ${path}`)
   }
 
-  return { fetchFixture, calls, grinders, shots, kv, sensors, sensorExecuteQueue }
+  return {
+    fetchFixture, calls, grinders, shots, kv, sensors, sensorExecuteQueue, profiles,
+    setForceDuplicateProfile: (record: DecaidProfileRecord | undefined) => { forceDuplicateProfile = record },
+  }
 }
 
 const baseRecord = (): DecaidProfileRecord => ({
@@ -152,8 +160,10 @@ test('a full 1-7 run issues the expected Decaid requests in order and never writ
   await applyGrindToWorkflow(baseRecord(), { ring: weberToRing(correction.weber), dose: 18, targetYield: 36, grinderId: grinder.id, grinderModel: grinder.model, beanBatchId: batchId })
   assert.equal(fixture.calls.filter((c) => c.path === '/workflow').length, 2)
 
-  // Step 7: save as a new profile, then point the workflow at it.
-  const createdProfile = await saveNewProfile(baseRecord(), 'Red Brick', { ring: weberToRing(correction.weber), dose: 18, targetYield: 36 })
+  // Step 7: save as a new profile (a genuinely new id - "wie bisher"), then point the workflow at it.
+  const saveResult = await saveNewProfile(baseRecord(), 'Red Brick', { ring: weberToRing(correction.weber), dose: 18, targetYield: 36 })
+  assert.equal(saveResult.created, true)
+  const createdProfile = saveResult.record
   assert.equal(createdProfile.profile?.title, 'Red Brick')
   await applyGrindToWorkflow(createdProfile, { ring: weberToRing(correction.weber), dose: 18, targetYield: 36, grinderId: grinder.id, grinderModel: grinder.model, beanBatchId: batchId })
   assert.equal(fixture.calls.filter((c) => c.path === '/workflow').length, 3)
@@ -198,6 +208,32 @@ test('a missing R2 triggers exactly one device scan and one retry; a second miss
   const secondTds = await measureTds()
   assert.equal(secondTds, 7.9)
   assert.deepEqual(fixture.calls.map((c) => `${c.method} ${c.path}`), ['GET /sensors', 'POST /sensors/sensor%3Adifluid%3A1/execute', 'GET /devices/scan', 'GET /sensors', 'POST /sensors/sensor%3Adifluid%3A1/execute'])
+})
+
+test('saveNewProfile detects Decaid\'s content-hash dedup (device test finding 1): an existing id/title back means nothing new was created', async (t) => {
+  const fixture = fakeDecaid()
+  t.mock.method(globalThis, 'fetch', fixture.fetchFixture)
+
+  // Seed one existing profile, then force the POST to hand it straight back (as Decaid does when the
+  // submitted profile hashes to the same id - an unchanged copy of the base profile, for example).
+  const existing: DecaidProfileRecord = { id: 'profile:extractamundo-dos', profile: { title: 'Extractamundo Dos!', steps: [] } }
+  fixture.profiles.set(existing.id!, existing)
+  fixture.setForceDuplicateProfile(existing)
+
+  const result = await saveNewProfile(baseRecord(), 'TEST Red Brick', { ring: 0.8, dose: 18, targetYield: 36 })
+  assert.equal(result.created, false, 'the id already existed before this call, and the title does not match what was asked for')
+  assert.equal(result.record.id, 'profile:extractamundo-dos')
+  assert.deepEqual(fixture.calls.map((c) => `${c.method} ${c.path}`), ['GET /profiles', 'POST /profiles'], 'the existing-id list is fetched BEFORE the POST')
+})
+
+test('saveNewProfile reports created=true for a genuinely new id, unaffected by other existing profiles', async (t) => {
+  const fixture = fakeDecaid()
+  t.mock.method(globalThis, 'fetch', fixture.fetchFixture)
+  fixture.profiles.set('profile:go-nuts', { id: 'profile:go-nuts', profile: { title: 'Go Nuts', steps: [] } })
+
+  const result = await saveNewProfile(baseRecord(), 'Red Brick', { ring: 0.8, dose: 18, targetYield: 40 })
+  assert.equal(result.created, true)
+  assert.equal(result.record.profile?.title, 'Red Brick')
 })
 
 test('ensureEg1Grinder does not create a second grinder once one already exists', async (t) => {

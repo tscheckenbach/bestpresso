@@ -112,4 +112,9 @@ export async function createProfile(profile: DecaidProfile, parentId?: string, m
 
 export const getProfileById = (id: string) => getJson<DecaidProfileRecord>(`/profiles/${encodeURIComponent(id)}`)
 
+/** Full profile list, used to detect Decaid's content-hash dedup on `POST /profiles` (spec: profile IDs
+ * are a hash of execution-relevant fields; an unchanged copy of the base profile creates nothing new and
+ * `POST` returns the EXISTING record instead - device test finding 1). */
+export const listProfiles = () => getJson<DecaidProfileRecord[]>('/profiles')
+
 export const setWorkflow = (patch: DecaidWorkflowPatch) => sendJson<DecaidWorkflow>('/workflow', 'PUT', patch)

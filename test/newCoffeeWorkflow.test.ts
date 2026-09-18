@@ -39,6 +39,23 @@ test('the new-profile payload copies the base profile under the new title with t
   assert.equal(metadata.temperature, 92, 'metadata keeps the base profile temperature')
 })
 
+test('the new-profile payload carries the chosen target yield into target_weight, a real content difference from the base profile (device test finding 1a)', () => {
+  const { profile } = buildNewProfilePayload(baseRecord, 'Red Brick', { ring: 0.8, dose: 18, targetYield: 40 })
+  assert.equal(profile.target_weight, 40, 'not just a copy of whatever the base profile had (or nothing at all)')
+})
+
+test('a chosen temperature (step 7, editable) shifts every step, like applying a temperature on any other profile does', () => {
+  const withTemperature: DecaidProfileRecord = { id: 'extractamundo-dos', profile: { title: 'Extractamundo Dos!', steps: [{ name: 'Pour', temperature: 92, flow: 3 }, { name: 'Hold', temperature: 92 }] } }
+  const { profile } = buildNewProfilePayload(withTemperature, 'Red Brick', { ring: 0.8, dose: 18, targetYield: 36, temperature: 94 })
+  assert.equal(profile.steps?.[0].temperature, 94)
+  assert.equal(profile.steps?.[1].temperature, 94)
+})
+
+test('omitting the temperature keeps the base profile\'s own steps untouched, same as applying to the workflow', () => {
+  const { profile } = buildNewProfilePayload(baseRecord, 'Red Brick', { ring: 0.8, dose: 18, targetYield: 36 })
+  assert.equal(profile.steps?.[0].temperature, 92)
+})
+
 const brewProfile = (id: string, name: string): BrewProfile => ({ id, name, temperature: '92', grindSetting: '1.0', dose: '18', targetYield: '36' })
 
 test('step 3 suggests "Extractamundo Dos!" by title when it exists (device test finding 7)', () => {

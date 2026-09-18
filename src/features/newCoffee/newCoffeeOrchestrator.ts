@@ -7,8 +7,8 @@ import { SEED_TRIAGE_FACTORS, triageFactorsFromStore, type TriageFactors } from 
 import type { DecaidProfileRecord } from '../../api/decaid/types.ts'
 import {
   createBean, createBeanBatch, createGrinder, createProfile, deleteKaffeeStoreValue, executeSensorCommand,
-  getKaffeeStoreValue, getLatestShot, getShotById, listGrinders, listSensors, NewCoffeeApiError, scanForDevices,
-  setKaffeeStoreValue, setWorkflow, updateBeanBatch, updateShot,
+  getKaffeeStoreValue, getLatestShot, getShotById, listGrinders, listProfiles, listSensors, NewCoffeeApiError,
+  scanForDevices, setKaffeeStoreValue, setWorkflow, updateBeanBatch, updateShot,
 } from './newCoffeeApi.ts'
 import { batchCreatePayload, batchOmniExtras, beanCreatePayload } from './newCoffeeBean.ts'
 import { eg1GrinderPayload, findEg1Grinder } from './newCoffeeGrinder.ts'
@@ -112,7 +112,26 @@ export async function saveMeasurementToShot(shotId: string, patch: ShotMeasureme
 
 // -- Step 7: save as a new profile ------------------------------------------------------------------
 
-export async function saveNewProfile(baseRecord: DecaidProfileRecord, name: string, params: GrindWorkflowParams): Promise<DecaidProfileRecord> {
+export interface SaveNewProfileResult {
+  /** False when Decaid's content-hash dedup returned an EXISTING profile instead of minting a new one
+   * (device test finding 1b) - the caller must then not write the workflow, not write a favourite slot,
+   * and not report success, since no profile of this wizard's own was actually created. */
+  created: boolean
+  record: DecaidProfileRecord
+}
+
+/**
+ * `POST /profiles` is content-addressed: an unchanged copy of the base profile (or a coincidental match
+ * with some other existing profile) makes Decaid return the EXISTING record instead of a new one, with
+ * no error - the response is a normal 201. The only way to tell is to compare against the profile ids
+ * that existed right before this call, and the returned title against the one we asked for. Fetching
+ * that list has to happen BEFORE the POST (device test finding 1b), or a genuinely new id created by
+ * this exact call would already be "existing" by the time we check.
+ */
+export async function saveNewProfile(baseRecord: DecaidProfileRecord, name: string, params: GrindWorkflowParams): Promise<SaveNewProfileResult> {
   const { profile, metadata } = buildNewProfilePayload(baseRecord, name, params)
-  return createProfile(profile, baseRecord.id, metadata)
+  const existingIds = new Set((await listProfiles()).map((record) => record.id).filter((id): id is string => Boolean(id)))
+  const record = await createProfile(profile, baseRecord.id, metadata)
+  const created = record.id !== undefined && !existingIds.has(record.id) && record.profile?.title === profile.title
+  return { created, record }
 }

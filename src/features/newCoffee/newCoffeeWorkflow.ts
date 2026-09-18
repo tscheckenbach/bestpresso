@@ -29,6 +29,9 @@ export interface GrindWorkflowParams {
   beanBatchId?: string
   coffeeName?: string
   coffeeRoaster?: string
+  /** Step 7 only (device test finding 1a): the temperature to save the new profile with, in °C. Ignored
+   * by `buildGrindWorkflowPatch`, which always keeps the target record's own temperature untouched. */
+  temperature?: number
 }
 
 /** Builds the `PUT /api/v1/workflow` patch for applying a grind value to `record`'s profile. */
@@ -53,18 +56,31 @@ export function buildGrindWorkflowPatch(record: DecaidProfileRecord, params: Gri
   return { ...patch, context }
 }
 
-/** Builds the `profile`/`metadata` payload for `POST /api/v1/profiles` (step 7: copy the base profile). */
+/**
+ * Builds the `profile`/`metadata` payload for `POST /api/v1/profiles` (step 7: copy the base profile).
+ *
+ * Decaid content-hashes a profile's execution-relevant fields (`beverage_type`, `steps`, `tank_temperature`,
+ * `target_weight`, `target_volume`, `target_volume_count_start`, `legacy_profile_type`, `type`, `version`)
+ * for its id - title/author/notes never count. An untouched copy of the base profile therefore hashes to
+ * the SAME id and Decaid returns the EXISTING record instead of creating one (device test finding 1a: a
+ * "TEST ..." copy of Extractamundo Dos! came back as Extractamundo Dos! itself). This now carries the
+ * chosen target yield into `target_weight` (the same field `workflowValuesForProfile` sets for the live
+ * workflow) and, when given, the chosen temperature into every step - both real, user-visible differences
+ * from the base profile, not just cosmetic ones. `saveNewProfile()` in the orchestrator still verifies the
+ * result actually got a new id; this only makes the common case (a different target/temperature) hash
+ * differently in the first place.
+ */
 export function buildNewProfilePayload(baseRecord: DecaidProfileRecord, name: string, params: GrindWorkflowParams) {
   const trimmedName = name.trim()
-  const profile: DecaidProfile = { ...baseRecord.profile, title: trimmedName }
   const syntheticProfile: BrewProfile = {
     id: '',
     name: trimmedName,
-    temperature: TEMPERATURE_UNSET,
+    temperature: params.temperature !== undefined ? String(params.temperature) : TEMPERATURE_UNSET,
     grindSetting: formatGrinderSetting(params.ring),
     dose: String(params.dose),
     targetYield: String(params.targetYield),
   }
-  const { metadata } = workflowValuesForProfile(baseRecord, syntheticProfile)
+  const { patch, metadata } = workflowValuesForProfile(baseRecord, syntheticProfile)
+  const profile: DecaidProfile = { ...baseRecord.profile, ...patch.profile, title: trimmedName }
   return { profile, metadata }
 }

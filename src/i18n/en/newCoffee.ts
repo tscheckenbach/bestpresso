@@ -32,6 +32,7 @@ export const newCoffeeEn = {
   'newCoffee.error.sensorNoTds': 'TDS sensor returned no reading. Enter the value by hand.',
   'newCoffee.error.unknownCode': 'Unknown error ({code}).',
   'newCoffee.error.favoriteSlotFailed': 'The profile was saved, but the favourite slot could not be set.',
+  'newCoffee.save.duplicate': 'Decaid did not create a profile of its own: the settings are identical to "{name}". Change the target yield or temperature and save again.',
 
   'newCoffee.bean.roaster': 'Roaster',
   'newCoffee.bean.name': 'Name',
@@ -123,6 +124,7 @@ export const newCoffeeEn = {
 
   'newCoffee.save.name': 'Variety name',
   'newCoffee.save.namePlaceholder': 'e.g. Red Brick',
+  'newCoffee.save.temperature': 'Temperature (°C)',
   'newCoffee.save.favoriteSlot': 'Favourite slot',
   'newCoffee.save.favoriteSlot.none': 'None',
   'newCoffee.save.favoriteSlot.occupied': '{name} (in use)',

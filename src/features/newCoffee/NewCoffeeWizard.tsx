@@ -272,13 +272,27 @@ export function NewCoffeeWizard({ allProfiles, favoriteProfileSlots, onSetFavori
   // -- Step 7: save -------------------------------------------------------------------------------
   const finalWeber = state.appliedWeber
   const saveName = state.save.newProfileName || state.bean.name
+  // Editable in step 7, prefilled from step 3/the base profile (device test finding 1c) - changing
+  // either is the way out of a duplicate-content save, since Decaid hashes a profile's execution fields,
+  // and an unchanged copy of the base profile (same target/temperature) hashes to the SAME id.
+  const defaultSaveTemperature = (() => {
+    const stepTemperature = Number(baseRecord?.profile?.steps?.[0]?.temperature)
+    return Number.isFinite(stepTemperature) ? stepTemperature : 92
+  })()
+  const saveTargetYield = state.save.targetYield ?? state.base.targetYield
+  const saveTemperature = state.save.temperature ?? defaultSaveTemperature
   const saveAsProfile = () => run(async () => {
     if (!baseRecord || finalWeber === undefined) return
     if (!saveName.trim()) throw new Error(t('newCoffee.error.saveNameRequired'))
     const ring = weberToRing(finalWeber, offset)
-    const created = await saveNewProfile(baseRecord, saveName, { ring, dose: state.base.dose, targetYield: state.base.targetYield })
+    const result = await saveNewProfile(baseRecord, saveName, { ring, dose: state.base.dose, targetYield: saveTargetYield, temperature: saveTemperature })
+    // Decaid's content-hash dedup returned an EXISTING profile instead of minting a new one (finding 1b):
+    // no workflow write, no favourite write, no success message - the step stays open so Tobs can change
+    // the target yield/temperature above and save again.
+    if (!result.created) throw new Error(t('newCoffee.save.duplicate', { name: result.record.profile?.title ?? saveName }))
+    const created = result.record
     await applyGrindToWorkflow(created, {
-      ring, dose: state.base.dose, targetYield: state.base.targetYield,
+      ring, dose: state.base.dose, targetYield: saveTargetYield,
       grinderId: state.entities.grinderId, grinderModel: state.entities.grinderModel, beanBatchId: state.entities.batchId,
       coffeeName: state.bean.name, coffeeRoaster: state.bean.roaster,
     })
@@ -328,7 +342,12 @@ export function NewCoffeeWizard({ allProfiles, favoriteProfileSlots, onSetFavori
       {state.step === 'start' && estimate && <StartStep estimate={estimate} offset={offset} grinder={grinder} applied={state.appliedWeber !== undefined} />}
       {state.step === 'measure' && <MeasureStep draft={state.measurement} onLoadLatest={() => void loadLatest()} onMeasureTds={() => void measureTdsNow()} onToggleTaste={toggleTaste} onPatch={(patch) => dispatch({ type: 'patchMeasurement', patch })} busy={busy} warnings={measureWarnings} />}
       {state.step === 'correction' && correction && <CorrectionStep correction={correction} offset={offset} plateauFlow={state.measurement.plateauFlow} ey={state.measurement.ey} factors={factors} />}
-      {state.step === 'save' && <SaveStep name={saveName} allProfiles={allProfiles} favoriteProfileSlots={favoriteProfileSlots} favoriteSlot={state.save.favoriteSlot} savedProfile={savedProfile} onChangeName={(name) => dispatch({ type: 'patchSave', patch: { newProfileName: name } })} onSelectSlot={(slot) => dispatch({ type: 'patchSave', patch: { favoriteSlot: slot } })} />}
+      {state.step === 'save' && <SaveStep
+        name={saveName} allProfiles={allProfiles} favoriteProfileSlots={favoriteProfileSlots} favoriteSlot={state.save.favoriteSlot} savedProfile={savedProfile}
+        targetYield={saveTargetYield} temperature={saveTemperature}
+        onChangeName={(name) => dispatch({ type: 'patchSave', patch: { newProfileName: name } })} onSelectSlot={(slot) => dispatch({ type: 'patchSave', patch: { favoriteSlot: slot } })}
+        onChangeTargetYield={(targetYield) => dispatch({ type: 'patchSave', patch: { targetYield } })} onChangeTemperature={(temperature) => dispatch({ type: 'patchSave', patch: { temperature } })}
+      />}
     </div>
     <footer className="nc-footer">
       <div className="nc-footer-secondary">
@@ -496,10 +515,11 @@ function CorrectionStep({ correction, offset, plateauFlow: measuredFlow, ey, fac
   </section>
 }
 
-function SaveStep({ name, allProfiles, favoriteProfileSlots, favoriteSlot, savedProfile, onChangeName, onSelectSlot }: {
+function SaveStep({ name, allProfiles, favoriteProfileSlots, favoriteSlot, savedProfile, targetYield, temperature, onChangeName, onSelectSlot, onChangeTargetYield, onChangeTemperature }: {
   name: string; allProfiles: BrewProfile[]; favoriteProfileSlots: Array<string | null>; favoriteSlot?: number
-  savedProfile?: DecaidProfileRecord
+  savedProfile?: DecaidProfileRecord; targetYield: number; temperature: number
   onChangeName: (name: string) => void; onSelectSlot: (slot: number) => void
+  onChangeTargetYield: (targetYield: number) => void; onChangeTemperature: (temperature: number) => void
 }) {
   const slotLabel = (profileId: string | null) => {
     if (!profileId) return t('newCoffee.save.favoriteSlot.none')
@@ -509,6 +529,12 @@ function SaveStep({ name, allProfiles, favoriteProfileSlots, favoriteSlot, saved
   return <section className="nc-panel">
     <h2>{t('newCoffee.step.save')}</h2>
     <div className="nc-field"><label>{t('newCoffee.save.name')}<input type="text" placeholder={t('newCoffee.save.namePlaceholder')} value={name} onChange={(event) => onChangeName(event.target.value)} /></label></div>
+    {/* Editable, prefilled from step 3/the base profile (device test finding 1c): changing either is how
+        a duplicate-content save ("Decaid hat kein eigenes Profil angelegt...") gets resolved. */}
+    {!savedProfile && <div className="nc-row">
+      <div className="nc-field"><label>{t('newCoffee.base.targetYield')}<input type="number" step="0.1" value={targetYield} onChange={(event) => onChangeTargetYield(Number(event.target.value))} /></label></div>
+      <div className="nc-field"><label>{t('newCoffee.save.temperature')}<input type="number" step="0.5" value={temperature} onChange={(event) => onChangeTemperature(Number(event.target.value))} /></label></div>
+    </div>}
     {!savedProfile && <div className="nc-field">
       <label>{t('newCoffee.save.favoriteSlot')}</label>
       <div className="nc-favorite-slots">

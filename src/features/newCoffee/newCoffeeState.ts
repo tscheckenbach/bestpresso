@@ -70,6 +70,10 @@ export interface SaveDraft {
   newProfileName: string
   favoriteSlot?: number
   savedProfileId?: string
+  /** Editable in step 7, prefilled from step 3/the base profile (device test finding 1c): undefined means
+   * "still the default", not "zero" - the wizard computes the actual default at render/save time. */
+  targetYield?: number
+  temperature?: number
 }
 
 export interface WizardState {

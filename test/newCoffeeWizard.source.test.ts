@@ -14,6 +14,23 @@ test('the big Weber readout is localized in both the start and the correction st
   assert.doesNotMatch(wizard, /<strong>\{readout\.value\}<\/strong>/, 'no unlocalized readout.value left in a <strong>')
 })
 
+test('step 7 refuses to proceed when Decaid\'s content-hash dedup returned an existing profile (device test finding 1)', () => {
+  // Order matters: `result.created` must be checked, and the throw must happen, BEFORE any
+  // applyGrindToWorkflow/patchSave/setSavedProfile/favorite-slot call - none of those may fire on a
+  // duplicate (no workflow write, no favourite write, no success message, step stays open).
+  const saveAsProfileBody = /const saveAsProfile = \(\) => run\(async \(\) => \{[\s\S]*?\n  \}\)/.exec(wizard)?.[0] ?? ''
+  assert.match(saveAsProfileBody, /if \(!result\.created\) throw new Error\(t\('newCoffee\.save\.duplicate', \{ name: result\.record\.profile\?\.title \?\? saveName \}\)\)/)
+  const checkIndex = saveAsProfileBody.indexOf('if (!result.created)')
+  const applyIndex = saveAsProfileBody.indexOf('await applyGrindToWorkflow(created')
+  assert.ok(checkIndex >= 0 && applyIndex > checkIndex, 'the duplicate check happens before the workflow write')
+})
+
+test('step 7 lets Zielmenge and Temperatur be edited, prefilled from step 3/the base profile (device test finding 1c)', () => {
+  assert.match(wizard, /const saveTargetYield = state\.save\.targetYield \?\? state\.base\.targetYield/)
+  assert.match(wizard, /const saveTemperature = state\.save\.temperature \?\? defaultSaveTemperature/)
+  assert.match(wizard, /targetYield: saveTargetYield, temperature: saveTemperature/)
+})
+
 test('the taste section title no longer carries the unrelated dose ("Geschmack · 18 g") (device test finding 11)', () => {
   assert.doesNotMatch(wizard, /tasteTitle'\)\} · \{formatDecimal\(dose, 0\)\} g/)
   assert.match(wizard, /<p className="nc-hint">\{t\('newCoffee\.measure\.tasteTitle'\)\}<\/p>/)
