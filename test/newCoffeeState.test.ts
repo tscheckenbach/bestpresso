@@ -35,6 +35,21 @@ test('recordCorrectionRound clears the measurement draft, counts the round and r
   assert.deepEqual(state.measurement, initialWizardState.measurement)
 })
 
+test('toggleTaste adds and removes tastes, and two toggles dispatched back-to-back both land (device test finding 9)', () => {
+  let state = initialWizardState
+  state = newCoffeeReducer(state, { type: 'toggleTaste', taste: 'sour' })
+  assert.deepEqual(state.measurement.tastes, ['sour'])
+  // Both actions are dispatched against the SAME starting `state` binding here, the way two clicks fired
+  // before React re-renders would: the reducer must still fold both in, not have the second overwrite
+  // the first the way computing the next array from a captured `state.measurement.tastes` closure would.
+  const beforeBothToggles = state
+  const afterFirst = newCoffeeReducer(beforeBothToggles, { type: 'toggleTaste', taste: 'nutty' })
+  const afterSecond = newCoffeeReducer(afterFirst, { type: 'toggleTaste', taste: 'bitter' })
+  assert.deepEqual(afterSecond.measurement.tastes, ['sour', 'nutty', 'bitter'])
+  const removed = newCoffeeReducer(afterSecond, { type: 'toggleTaste', taste: 'sour' })
+  assert.deepEqual(removed.measurement.tastes, ['nutty', 'bitter'])
+})
+
 test('reset returns the exact initial state', () => {
   let state = newCoffeeReducer(initialWizardState, { type: 'patchBean', patch: { roaster: 'X' } })
   state = newCoffeeReducer(state, { type: 'reset' })

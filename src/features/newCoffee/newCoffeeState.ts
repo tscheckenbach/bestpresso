@@ -103,6 +103,7 @@ export type WizardAction =
   | { type: 'setEntities'; patch: Partial<SavedEntities> }
   | { type: 'setAppliedWeber'; weber: number }
   | { type: 'patchMeasurement'; patch: Partial<MeasurementDraft> }
+  | { type: 'toggleTaste'; taste: Taste }
   | { type: 'recordCorrectionRound' }
   | { type: 'patchSave'; patch: Partial<SaveDraft> }
   | { type: 'restore'; state: WizardState }
@@ -117,6 +118,16 @@ export function newCoffeeReducer(state: WizardState, action: WizardAction): Wiza
     case 'setEntities': return { ...state, entities: { ...state.entities, ...action.patch } }
     case 'setAppliedWeber': return { ...state, appliedWeber: action.weber }
     case 'patchMeasurement': return { ...state, measurement: { ...state.measurement, ...action.patch } }
+    // Recomputed from the reducer's own accumulated state, not a value read out of the component's
+    // render closure: two toggles dispatched before React re-renders (e.g. two quick taps, or an
+    // automated click helper firing back-to-back) must not both start from the same stale array and
+    // have the second overwrite the first (device test finding 9).
+    case 'toggleTaste': {
+      const tastes = state.measurement.tastes.includes(action.taste)
+        ? state.measurement.tastes.filter((candidate) => candidate !== action.taste)
+        : [...state.measurement.tastes, action.taste]
+      return { ...state, measurement: { ...state.measurement, tastes } }
+    }
     case 'recordCorrectionRound': return { ...state, correctionRounds: state.correctionRounds + 1, measurement: initialMeasurementDraft, step: 'measure' }
     case 'patchSave': return { ...state, save: { ...state.save, ...action.patch } }
     case 'restore': return action.state

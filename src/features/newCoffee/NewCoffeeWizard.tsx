@@ -188,10 +188,9 @@ export function NewCoffeeWizard({ allProfiles, favoriteProfileSlots, onSetFavori
     const tds = await measureTds()
     dispatch({ type: 'patchMeasurement', patch: { tds } })
   })
-  const toggleTaste = (taste: Taste) => {
-    const tastes = state.measurement.tastes.includes(taste) ? state.measurement.tastes.filter((candidate) => candidate !== taste) : [...state.measurement.tastes, taste]
-    dispatch({ type: 'patchMeasurement', patch: { tastes } })
-  }
+  // Dispatched as its own action (not computed here from `state.measurement.tastes`) so the reducer
+  // always toggles against the current accumulated state, never a stale render-time snapshot (finding 9).
+  const toggleTaste = (taste: Taste) => dispatch({ type: 'toggleTaste', taste })
   const predictedRingTicks = state.appliedWeber !== undefined ? kaffeeRingTicks(weberToRing(state.appliedWeber, offset)) : undefined
   const saveMeasurement = () => run(async () => {
     if (!state.measurement.shotId) return

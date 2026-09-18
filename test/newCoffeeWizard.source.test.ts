@@ -14,6 +14,11 @@ test('the big Weber readout is localized in both the start and the correction st
   assert.doesNotMatch(wizard, /<strong>\{readout\.value\}<\/strong>/, 'no unlocalized readout.value left in a <strong>')
 })
 
+test('taste selection dispatches a toggleTaste action instead of recomputing from a render-closure array (device test finding 9)', () => {
+  assert.match(wizard, /const toggleTaste = \(taste: Taste\) => dispatch\(\{ type: 'toggleTaste', taste \}\)/)
+  assert.doesNotMatch(wizard, /state\.measurement\.tastes\.includes\(taste\)/, 'no closure-computed toggle left in the component')
+})
+
 test('"Uebernehmen" appears only once in step 4 (footer only, not duplicated in the step content) (device test finding 4)', () => {
   assert.equal([...wizard.matchAll(/newCoffee\.start\.apply/g)].length, 1, 'the apply key is referenced exactly once now that StartStep no longer renders its own button')
   const startStepBody = /function StartStep[\s\S]*?\n}/.exec(wizard)?.[0] ?? ''
