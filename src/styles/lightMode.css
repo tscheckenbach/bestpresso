@@ -38,7 +38,7 @@
 [data-theme="light"] .profile-card h1 {color:inherit}
 [data-theme="light"] .profile-card--active {
   color:#343b37;
-  background:linear-gradient(#f7faf7,#f7faf7) padding-box,conic-gradient(from var(--profile-border-angle),#c8d5cd 0 32%,#72a2b6 42%,#ffffff 49%,#629b80 56%,#c8d5cd 68% 100%) border-box;
+  background:linear-gradient(#f7faf7,#f7faf7) padding-box,conic-gradient(from 0deg,#c8d5cd 0 32%,#72a2b6 42%,#ffffff 49%,#629b80 56%,#c8d5cd 68% 100%) border-box;
   box-shadow:inset 0 1px 0 #fff,0 16px 30px rgba(42,63,48,.16);
 }
 [data-theme="light"] .profile-card--active::before {
