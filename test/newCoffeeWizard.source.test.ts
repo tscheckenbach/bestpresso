@@ -14,6 +14,11 @@ test('the big Weber readout is localized in both the start and the correction st
   assert.doesNotMatch(wizard, /<strong>\{readout\.value\}<\/strong>/, 'no unlocalized readout.value left in a <strong>')
 })
 
+test('step 3 preselects the suggested base profile once ready, but never overrides an existing choice (device test finding 7)', () => {
+  assert.match(wizard, /if \(boot !== 'ready' \|\| state\.base\.profileId\) return/)
+  assert.match(wizard, /if \(suggestedProfile\?\.id\) dispatch\(\{ type: 'patchBase', patch: \{ profileId: suggestedProfile\.id \} \}\)/)
+})
+
 test('the wizard-state KV mirror is debounced by >= 1s instead of writing on every keystroke (device test finding 6)', () => {
   assert.match(wizard, /kvSaveTimer\.current = setTimeout\(\(\) => \{[\s\S]*?\}, 1000\)/)
   assert.match(wizard, /if \(kvSaveTimer\.current !== undefined && kvSavePending\.current\) void saveWizardResumeState\(kvSavePending\.current\)/, 'a pending save is flushed on unmount instead of dropped')

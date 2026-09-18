@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import type { DecaidProfileRecord } from '../src/api/decaid/types.ts'
-import { buildGrindWorkflowPatch, buildNewProfilePayload } from '../src/features/newCoffee/newCoffeeWorkflow.ts'
+import type { BrewProfile } from '../src/domain/brewing.ts'
+import { buildGrindWorkflowPatch, buildNewProfilePayload, suggestedBaseProfile } from '../src/features/newCoffee/newCoffeeWorkflow.ts'
 
 const baseRecord: DecaidProfileRecord = {
   id: 'extractamundo-dos',
@@ -36,4 +37,18 @@ test('the new-profile payload copies the base profile under the new title with t
   assert.equal(metadata.targetDoseWeight, 18)
   assert.equal(metadata.targetYield, 36)
   assert.equal(metadata.temperature, 92, 'metadata keeps the base profile temperature')
+})
+
+const brewProfile = (id: string, name: string): BrewProfile => ({ id, name, temperature: '92', grindSetting: '1.0', dose: '18', targetYield: '36' })
+
+test('step 3 suggests "Extractamundo Dos!" by title when it exists (device test finding 7)', () => {
+  const profiles = [brewProfile('p1', 'Some Other Profile'), brewProfile('p2', 'Extractamundo Dos!')]
+  assert.equal(suggestedBaseProfile(profiles)?.id, 'p2')
+  assert.equal(suggestedBaseProfile([brewProfile('p1', 'Some Other Profile')]), undefined)
+})
+
+test('suggestedBaseProfile accepts a different reference title', () => {
+  const profiles = [brewProfile('p1', 'Go Nuts')]
+  assert.equal(suggestedBaseProfile(profiles, 'Go Nuts')?.id, 'p1')
+  assert.equal(suggestedBaseProfile(profiles), undefined, 'the default reference title does not match "Go Nuts"')
 })

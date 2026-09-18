@@ -5,7 +5,17 @@
 import { workflowValuesForProfile } from '../../api/decaid/profileWorkflow.ts'
 import type { BrewProfile } from '../../domain/brewing.ts'
 import { formatGrinderSetting } from '../../domain/grinder.ts'
+import { GO_NUTS_REFERENCE } from '../../domain/newCoffeeFormula.ts'
 import type { DecaidProfile, DecaidProfileRecord, DecaidWorkflowContext, DecaidWorkflowPatch } from '../../api/decaid/types.ts'
+
+/**
+ * Step 3's default base profile (spec: "Extractamundo Dos!" preselected when it exists, still changeable)
+ * - the same title lookup the "Vorschlag: {name}" hint already used, now also driving the preselection
+ * itself instead of only labelling it (device test finding 7).
+ */
+export function suggestedBaseProfile(allProfiles: readonly BrewProfile[], referenceName: string = GO_NUTS_REFERENCE.profileName): BrewProfile | undefined {
+  return allProfiles.find((profile) => profile.name === referenceName)
+}
 
 /** Forces `workflowValuesForProfile`'s temperature fallback (the wizard never changes profile temperature). */
 const TEMPERATURE_UNSET = 'unset'

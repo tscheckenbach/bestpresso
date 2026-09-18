@@ -23,6 +23,7 @@ import {
 } from './newCoffeeOrchestrator.ts'
 import { translateWizardErrorMessage } from './newCoffeeError.ts'
 import { correctionReasoningText, formatStartTermValue } from './newCoffeeReasoning.ts'
+import { suggestedBaseProfile } from './newCoffeeWorkflow.ts'
 import { PROCESSING_CODES, ROAST_GRADE_CODES, WIZARD_STEPS, initialWizardState, newCoffeeReducer, roastAgeInputFromBean, type BeanDraft, type ProcessingCode, type RoastGradeCode, type WizardState } from './newCoffeeState.ts'
 import { beanDraftIsComplete } from './newCoffeeBean.ts'
 import { beverageWeightFromShot, flowSamplesFromShot, kaffeeRingTicks, shotDurationSeconds, shotIdFromStateEvent } from './newCoffeeShot.ts'
@@ -139,7 +140,14 @@ export function NewCoffeeWizard({ allProfiles, favoriteProfileSlots, onSetFavori
   })
 
   // -- Step 3: base profile --------------------------------------------------------------------------
-  const suggestedProfile = allProfiles.find((profile) => profile.name === GO_NUTS_REFERENCE.profileName)
+  const suggestedProfile = suggestedBaseProfile(allProfiles)
+  // Preselect it once the wizard is ready to use (spec: still changeable, and never overrides a resumed
+  // in-progress choice - this only fires while base.profileId is still empty) (device test finding 7).
+  useEffect(() => {
+    if (boot !== 'ready' || state.base.profileId) return
+    if (suggestedProfile?.id) dispatch({ type: 'patchBase', patch: { profileId: suggestedProfile.id } })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [boot, allProfiles])
   const goToStart = () => run(async () => {
     if (!state.base.profileId) throw new Error(t('newCoffee.error.profileRequired'))
     const record = await getProfileById(state.base.profileId)
