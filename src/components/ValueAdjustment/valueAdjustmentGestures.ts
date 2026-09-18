@@ -1,4 +1,4 @@
-import type { ValueAdjustmentMode } from '../../domain/valueAdjustments'
+import type { ValueAdjustmentKey, ValueAdjustmentMode } from '../../domain/valueAdjustments'
 
 export function normalizedAdjustmentValue(value: number, request: { min: number; max: number; step: number; mode?: ValueAdjustmentMode }) {
   const steps = Math.round((Math.min(request.max, Math.max(request.min, value)) - request.min) / request.step)
@@ -17,6 +17,21 @@ export function gestureIncrement(mode: ValueAdjustmentMode, pointerCount: number
 
 export function maximumGesturePointers(allowThreeFinger: boolean) {
   return allowThreeFinger ? 3 : 2
+}
+
+/** Suggestion keys whose ruler always keeps one decimal, even on a whole number ("6" -> "6.0"): both the
+ * Weber and the Ring variant of the EG-1 grind metric share the single `grindSetting` suggestion key. */
+const ALWAYS_DECIMAL_SUGGESTION_KEYS: ReadonlySet<ValueAdjustmentKey> = new Set(['grindSetting'])
+
+/**
+ * Preset/fixed-suggestion text for the value-adjustment ruler (device test finding 10): whole-number
+ * presets normally drop the decimal ("18" for dose), but the grind metric always keeps one so "6" never
+ * reads as a different, coarser scale than the "6.0" shown everywhere else for the same setting.
+ */
+export function formatSuggestion(value: number, mode: ValueAdjustmentMode, suggestionKey?: ValueAdjustmentKey) {
+  if (mode !== 'decimal') return String(value)
+  if (!Number.isInteger(value) || (suggestionKey !== undefined && ALWAYS_DECIMAL_SUGGESTION_KEYS.has(suggestionKey))) return value.toFixed(1)
+  return String(value)
 }
 
 export function normalizedNumericDraft(value: string) {

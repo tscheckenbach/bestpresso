@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { appendNumericKey, gestureIncrement, linkedVariantValue, maximumGesturePointers, normalizedAdjustmentValue, normalizedNumericDraft, numericDraftRangeIssue, removeNumericKey } from '../src/components/ValueAdjustment/valueAdjustmentGestures.ts'
+import { appendNumericKey, formatSuggestion, gestureIncrement, linkedVariantValue, maximumGesturePointers, normalizedAdjustmentValue, normalizedNumericDraft, numericDraftRangeIssue, removeNumericKey } from '../src/components/ValueAdjustment/valueAdjustmentGestures.ts'
 import { VALUE_ADJUSTMENTS } from '../src/domain/valueAdjustments.ts'
 
 test('ruler snapping cannot exceed the Fahrenheit steam temperature bound', () => {
@@ -9,6 +9,15 @@ test('ruler snapping cannot exceed the Fahrenheit steam temperature bound', () =
   assert.equal(normalizedAdjustmentValue(400, request), 338)
   assert.equal(normalizedAdjustmentValue(274, request), 275)
   assert.equal(normalizedAdjustmentValue(300, request), 301)
+})
+
+test('a whole-number preset drops the decimal, except for the grind metric, which always keeps one (device test finding 10)', () => {
+  assert.equal(formatSuggestion(18, 'decimal', 'dose'), '18')
+  assert.equal(formatSuggestion(18.5, 'decimal', 'dose'), '18.5')
+  assert.equal(formatSuggestion(6, 'decimal', 'grindSetting'), '6.0')
+  assert.equal(formatSuggestion(0.8, 'decimal', 'grindSetting'), '0.8')
+  assert.equal(formatSuggestion(6, 'decimal'), '6', 'unknown/absent suggestionKey keeps the old whole-number behaviour')
+  assert.equal(formatSuggestion(36, 'integer', 'grindSetting'), '36', 'integer mode never gets a decimal, regardless of key')
 })
 
 test('clamping preserves existing whole-step and decimal adjustments', () => {
