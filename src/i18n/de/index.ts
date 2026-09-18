@@ -5,9 +5,10 @@ import { builderDe } from './builder.ts'
 import { commonDe } from './common.ts'
 import { insightsDe } from './insights.ts'
 import { libraryDe } from './library.ts'
+import { newCoffeeDe } from './newCoffee.ts'
 import { settingsDe } from './settings.ts'
 import { shellDe } from './shell.ts'
 
-export const areas = { common: commonDe, shell: shellDe, brew: brewDe, insights: insightsDe, library: libraryDe, builder: builderDe, settings: settingsDe } as const
+export const areas = { common: commonDe, shell: shellDe, brew: brewDe, insights: insightsDe, library: libraryDe, builder: builderDe, settings: settingsDe, newCoffee: newCoffeeDe } as const
 
-export const de: Translation<EnglishCatalog> = { ...commonDe, ...shellDe, ...brewDe, ...insightsDe, ...libraryDe, ...builderDe, ...settingsDe }
+export const de: Translation<EnglishCatalog> = { ...commonDe, ...shellDe, ...brewDe, ...insightsDe, ...libraryDe, ...builderDe, ...settingsDe, ...newCoffeeDe }

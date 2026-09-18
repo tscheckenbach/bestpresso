@@ -15,6 +15,18 @@ export const WATER_TANK_WARNING_LEVEL_ML = 426
 
 export interface WaterWarningThresholds { warningLevelMl: number; criticalLevelMl: number }
 
+/**
+ * Whole-percent reading for the reservoir meter's CSS height. Decaid pushes the water level
+ * several times a second with jittering fractional digits (72.7849% -> 72.7925%); feeding that
+ * straight into `--reservoir-level` restarts the `.reservoir-meter__level` height transition on
+ * every message. Rounding to a whole percent means near-identical readings produce the exact
+ * same style value, so the transition only fires on a real, visible change.
+ */
+export function reservoirLevelPercent(rawPercent: number): number {
+  if (!Number.isFinite(rawPercent)) return 0
+  return Math.max(0, Math.min(100, Math.round(rawPercent)))
+}
+
 export function waterTankLevelState(volumeMl: number, machineNeedsWater = false, thresholds: WaterWarningThresholds = { warningLevelMl: WATER_TANK_WARNING_LEVEL_ML, criticalLevelMl: WATER_TANK_LOW_LEVEL_ML }) {
   if (machineNeedsWater || volumeMl <= thresholds.criticalLevelMl) return 'needsWater'
   if (volumeMl <= thresholds.warningLevelMl) return 'warning'

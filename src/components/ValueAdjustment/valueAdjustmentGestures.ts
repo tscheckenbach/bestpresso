@@ -48,3 +48,12 @@ export function appendNumericKey(value: string, key: string, replaceExisting = f
 export function removeNumericKey(value: string) {
   return value.slice(0, -1)
 }
+
+/**
+ * Carries a value across two linked variants of the same ruler (e.g. EG-1 Weber <-> Ring):
+ * `next = current - fromOffset + toOffset`, so the same physical grind stays selected when the
+ * tab switches scale instead of restoring whatever was last edited on the target tab.
+ */
+export function linkedVariantValue(currentValue: number, fromOffset: number, toOffset: number) {
+  return currentValue - fromOffset + toOffset
+}

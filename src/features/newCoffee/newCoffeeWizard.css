@@ -1,0 +1,87 @@
+/* Self-contained theme namespace (mirrors .ins-theme / insights.css), so the wizard needs no changes to
+   shared layout files. Sized for the 1140x712 CSS-px tablet viewport (spec: no horizontal overflow, works
+   in both themes). */
+.nc-theme {
+  --nc-bg: #171817; --nc-panel: linear-gradient(130deg,#302d2b,#292928); --nc-fg: #f0f0ec; --nc-muted: #a2a49d;
+  --nc-faint: #747a72; --nc-line: rgba(211,223,205,.13); --nc-accent: #72d9a5; --nc-selection: #324c3e;
+  --nc-input: #272c28; --nc-danger: #e2867a;
+  width: 100%; height: 100vh; height: 100dvh; color: var(--nc-fg); background: var(--nc-bg);
+  display: flex; flex-direction: column; font-family: -apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif; font-size: 14px;
+}
+[data-theme="light"] .nc-theme {
+  --nc-bg: #f3f3ed; --nc-panel: linear-gradient(140deg,#fcfcf9,#f0f1eb); --nc-fg: #33413a; --nc-muted: #68736b;
+  --nc-faint: #798077; --nc-accent: #26794e; --nc-selection: #d9e9d8; --nc-input: #e7ece3; --nc-line: #d5dbd1;
+  --nc-danger: #a3372c;
+}
+.nc-theme * { box-sizing: border-box; }
+.nc-theme button, .nc-theme input, .nc-theme select { font: inherit; color: inherit; }
+.nc-theme button { cursor: pointer; }
+.nc-theme button:disabled { cursor: default; opacity: .5; }
+.nc-theme button:focus-visible, .nc-theme input:focus-visible, .nc-theme select:focus-visible { outline: 2px solid var(--nc-accent); outline-offset: 2px; }
+.nc-theme h1, .nc-theme h2, .nc-theme p { margin: 0; }
+
+.nc-header { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 16px 26px; border-bottom: 1px solid var(--nc-line); flex-shrink: 0; }
+.nc-header h1 { font-size: 19px; font-weight: 500; }
+.nc-header-meta { display: flex; align-items: center; gap: 10px; color: var(--nc-muted); font-size: 12px; }
+.nc-factor-badge { padding: 3px 9px; border-radius: 999px; border: 1px solid var(--nc-line); background: var(--nc-input); }
+.nc-close { min-height: 34px; padding: 0 14px; border-radius: 10px; border: 1px solid var(--nc-line); background: var(--nc-input); }
+
+.nc-steps { display: flex; gap: 6px; padding: 12px 26px; border-bottom: 1px solid var(--nc-line); flex-shrink: 0; overflow-x: auto; }
+.nc-step-dot { display: flex; align-items: center; gap: 6px; padding: 5px 10px; border-radius: 999px; font-size: 12px; color: var(--nc-muted); white-space: nowrap; }
+.nc-step-dot i { width: 6px; height: 6px; border-radius: 50%; background: var(--nc-faint); }
+.nc-step-dot[data-active="true"] { color: var(--nc-fg); background: var(--nc-selection); }
+.nc-step-dot[data-active="true"] i { background: var(--nc-accent); }
+.nc-step-dot[data-done="true"] i { background: var(--nc-accent); }
+
+.nc-content { flex: 1 1 auto; overflow: auto; padding: 20px 26px; }
+.nc-panel { max-width: 640px; border-radius: 20px; padding: 20px; background: var(--nc-panel); border: 1px solid var(--nc-line); margin-bottom: 16px; }
+.nc-panel h2 { font-size: 16px; font-weight: 500; margin-bottom: 12px; }
+.nc-field { display: flex; flex-direction: column; gap: 6px; margin-bottom: 14px; }
+.nc-field label { font-size: 12px; color: var(--nc-muted); }
+.nc-field input[type="text"], .nc-field input[type="number"], .nc-field input[type="date"], .nc-field select, .nc-field textarea {
+  min-height: 40px; border-radius: 10px; border: 1px solid var(--nc-line); background: var(--nc-input); color: var(--nc-fg); padding: 0 12px;
+}
+.nc-row { display: flex; gap: 14px; flex-wrap: wrap; }
+.nc-row > .nc-field { flex: 1 1 200px; min-width: 0; }
+.nc-checkbox { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--nc-fg); }
+.nc-hint { font-size: 12px; color: var(--nc-muted); line-height: 1.5; }
+.nc-error { color: var(--nc-danger); font-size: 13px; }
+
+.nc-readout { display: flex; align-items: baseline; gap: 10px; margin: 6px 0 12px; }
+.nc-readout strong { font-size: 40px; font-weight: 400; font-variant-numeric: tabular-nums; }
+.nc-readout small { color: var(--nc-muted); font-size: 13px; }
+.nc-terms { display: flex; flex-direction: column; gap: 4px; margin: 10px 0; font-size: 12px; color: var(--nc-muted); }
+.nc-terms li { list-style: none; }
+.nc-terms li[data-unknown="true"] { color: var(--nc-faint); font-style: italic; }
+
+.nc-taste-grid { display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); gap: 8px; }
+.nc-taste-grid button { min-height: 40px; border-radius: 10px; border: 1px solid var(--nc-line); background: var(--nc-input); font-size: 12px; }
+.nc-taste-grid button[aria-pressed="true"] { border-color: var(--nc-accent); background: var(--nc-selection); color: var(--nc-accent); }
+
+.nc-metric-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 12px; margin-bottom: 12px; }
+.nc-metric-grid div { display: flex; flex-direction: column; gap: 4px; }
+.nc-metric-grid label { font-size: 11px; color: var(--nc-muted); }
+.nc-metric-grid strong { font-size: 20px; font-variant-numeric: tabular-nums; }
+
+.nc-footer { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 26px; border-top: 1px solid var(--nc-line); flex-shrink: 0; }
+.nc-footer-secondary { display: flex; gap: 10px; }
+.nc-footer-primary { display: flex; gap: 10px; }
+.nc-button { min-height: 40px; padding: 0 18px; border-radius: 10px; border: 1px solid var(--nc-line); background: var(--nc-input); }
+.nc-button--primary { border-color: var(--nc-accent); background: var(--nc-accent); color: #0d1a12; font-weight: 500; }
+[data-theme="light"] .nc-button--primary { color: #f6fbf6; }
+.nc-button--danger { border-color: var(--nc-danger); color: var(--nc-danger); }
+
+.nc-resume-overlay { position: fixed; inset: 0; background: rgba(0,0,0,.5); display: flex; align-items: center; justify-content: center; z-index: 20; }
+.nc-resume-card { width: min(420px, 90vw); border-radius: 18px; padding: 22px; background: var(--nc-panel); border: 1px solid var(--nc-line); color: var(--nc-fg); }
+.nc-resume-card h2 { margin-bottom: 8px; }
+.nc-resume-card p { color: var(--nc-muted); font-size: 13px; margin-bottom: 16px; }
+.nc-resume-actions { display: flex; gap: 10px; justify-content: flex-end; }
+
+.nc-favorite-slots { display: flex; gap: 8px; flex-wrap: wrap; }
+.nc-favorite-slots button { min-height: 40px; padding: 0 12px; border-radius: 10px; border: 1px solid var(--nc-line); background: var(--nc-input); font-size: 12px; text-align: left; }
+.nc-favorite-slots button[aria-pressed="true"] { border-color: var(--nc-accent); color: var(--nc-accent); }
+
+@media (max-width: 700px) {
+  .nc-header, .nc-steps, .nc-content, .nc-footer { padding-inline: 16px; }
+  .nc-taste-grid { grid-template-columns: repeat(2, minmax(0,1fr)); }
+}

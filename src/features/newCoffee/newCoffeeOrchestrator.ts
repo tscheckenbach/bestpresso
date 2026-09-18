@@ -1,0 +1,118 @@
+// Async wiring for the "New Coffee" wizard: combines `newCoffeeApi.ts` (Decaid REST) with the pure
+// builders in this folder. Every exported function here corresponds to one explicit button press in
+// `NewCoffeeWizard.tsx` (spec §4.1: "Alle Writes nur auf ausdruecklichen Knopfdruck") — none of them run
+// on their own, so simply not calling a function is how the wizard satisfies "no write before the
+// button press" (the orchestrator has no autosave path).
+import { SEED_TRIAGE_FACTORS, triageFactorsFromStore, type TriageFactors } from '../../domain/newCoffeeFormula.ts'
+import type { DecaidProfileRecord } from '../../api/decaid/types.ts'
+import {
+  createBean, createBeanBatch, createGrinder, createProfile, deleteKaffeeStoreValue, executeSensorCommand,
+  getKaffeeStoreValue, getLatestShot, getShotById, listGrinders, listSensors, NewCoffeeApiError, scanForDevices,
+  setKaffeeStoreValue, setWorkflow, updateBeanBatch, updateShot,
+} from './newCoffeeApi.ts'
+import { batchCreatePayload, batchOmniExtras, beanCreatePayload } from './newCoffeeBean.ts'
+import { eg1GrinderPayload, findEg1Grinder } from './newCoffeeGrinder.ts'
+import { findR2Sensor, parseTdsMeasurement, sensorId } from './newCoffeeSensor.ts'
+import { buildShotUpdatePayload, type ShotMeasurementPatch } from './newCoffeeShot.ts'
+import { parseWizardState, serializeWizardState, type BeanDraft, type OmniDraft, type WizardState } from './newCoffeeState.ts'
+import type { Grinder } from './newCoffeeTypes.ts'
+import { buildGrindWorkflowPatch, buildNewProfilePayload, type GrindWorkflowParams } from './newCoffeeWorkflow.ts'
+
+// -- Resume / factors (opened before step 1) -----------------------------------------------------
+
+export async function loadTriageFactors(): Promise<{ factors: TriageFactors; source: 'seed' | 'kv' }> {
+  try {
+    const raw = await getKaffeeStoreValue('triage')
+    if (raw === undefined) return { factors: SEED_TRIAGE_FACTORS, source: 'seed' }
+    return { factors: triageFactorsFromStore(raw), source: 'kv' }
+  } catch {
+    return { factors: SEED_TRIAGE_FACTORS, source: 'seed' }
+  }
+}
+
+export async function loadWizardResumeState(): Promise<WizardState | undefined> {
+  try {
+    const raw = await getKaffeeStoreValue('wizard')
+    return raw === undefined ? undefined : parseWizardState(raw)
+  } catch {
+    return undefined
+  }
+}
+
+export const saveWizardResumeState = (state: WizardState) => setKaffeeStoreValue('wizard', serializeWizardState(state))
+export const discardWizardResumeState = () => deleteKaffeeStoreValue('wizard')
+
+// -- Step 1/2: bean, batch, Omni -------------------------------------------------------------------
+
+export async function saveBeanAndBatch(bean: BeanDraft): Promise<{ beanId: string; batchId: string; batchExtras: Record<string, unknown> | null | undefined }> {
+  const createdBean = await createBean(beanCreatePayload(bean))
+  if (!createdBean.id) throw new Error('Decaid did not return a bean id.')
+  const createdBatch = await createBeanBatch(createdBean.id, batchCreatePayload(bean))
+  if (!createdBatch.id) throw new Error('Decaid did not return a batch id.')
+  return { beanId: createdBean.id, batchId: createdBatch.id, batchExtras: createdBatch.extras }
+}
+
+export const saveOmniToBatch = (batchId: string, omni: OmniDraft, existingExtras: Record<string, unknown> | null | undefined) =>
+  updateBeanBatch(batchId, { extras: batchOmniExtras(existingExtras, omni) })
+
+// -- Step 4: EG-1 grinder, once -------------------------------------------------------------------
+
+export async function ensureEg1Grinder(offset: number): Promise<{ grinder: Grinder; created: boolean }> {
+  const grinders = await listGrinders()
+  const existing = findEg1Grinder(grinders)
+  if (existing) return { grinder: existing, created: false }
+  return { grinder: await createGrinder(eg1GrinderPayload(offset)), created: true }
+}
+
+// -- Step 4 / 6: apply a grind value to the live workflow (button press only) ----------------------
+
+/** Never writes the base profile's own metadata (Go Nuts stays untouched) — only the live workflow. */
+export const applyGrindToWorkflow = (record: DecaidProfileRecord, params: GrindWorkflowParams) => setWorkflow(buildGrindWorkflowPatch(record, params))
+
+// -- Step 5: measurement --------------------------------------------------------------------------
+
+export const loadLatestShotMeasurement = () => getLatestShot()
+export const loadShotMeasurement = (shotId: string) => getShotById(shotId)
+
+export class SensorNotFoundError extends Error {
+  constructor() { super('sensorNotFound') }
+}
+
+async function runR2Measurement(): Promise<number> {
+  const sensors = await listSensors()
+  const sensor = findR2Sensor(sensors)
+  const id = sensor && sensorId(sensor)
+  if (!id) throw new SensorNotFoundError()
+  const response = await executeSensorCommand(id, 'measure', { timeout: 30 })
+  const tds = parseTdsMeasurement(response.result)
+  if (tds === undefined) throw new Error('sensorNoTds')
+  return tds
+}
+
+/**
+ * TDS via the DiFluid R2 (spec §4.1 step 5, §5): "Sensor not found" (no R2 in the list, or a 404 from
+ * execute) triggers one device scan and exactly one retry; a second failure propagates so the wizard
+ * falls back to manual TDS entry.
+ */
+export async function measureTds(): Promise<number> {
+  try {
+    return await runR2Measurement()
+  } catch (error) {
+    const notFound = error instanceof SensorNotFoundError || (error instanceof NewCoffeeApiError && error.status === 404)
+    if (!notFound) throw error
+    await scanForDevices()
+    return await runR2Measurement()
+  }
+}
+
+export async function saveMeasurementToShot(shotId: string, patch: ShotMeasurementPatch) {
+  const shot = await getShotById(shotId)
+  return updateShot(shotId, buildShotUpdatePayload(shot, patch))
+}
+
+// -- Step 7: save as a new profile ------------------------------------------------------------------
+
+export async function saveNewProfile(baseRecord: DecaidProfileRecord, name: string, params: GrindWorkflowParams): Promise<DecaidProfileRecord> {
+  const { profile, metadata } = buildNewProfilePayload(baseRecord, name, params)
+  return createProfile(profile, baseRecord.id, metadata)
+}
