@@ -105,6 +105,7 @@ export const brewEn = {
   'brew.data.error.previousProfileRestoreFailed': 'The previous brew profile could not be restored.',
   'brew.data.error.stopDisconnected': 'The machine is disconnected, so the pull could not be stopped.',
   'brew.data.error.stopRejected': 'The machine did not accept the stop command.',
+  'brew.data.error.stopUnconfirmed': 'The machine has not confirmed the stop. Tap Stop again.',
   'brew.data.error.skipDisconnected': 'The machine is disconnected, so the phase could not be skipped.',
   'brew.data.error.skipRejected': 'The machine did not accept the skip command.',
   'brew.data.error.connectBeforeMachineSettings': 'Connect to Decaid before changing machine settings.',

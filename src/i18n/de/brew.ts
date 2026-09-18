@@ -107,6 +107,7 @@ export const brewDe = {
   'brew.data.error.previousProfileRestoreFailed': 'Das vorherige Brühprofil konnte nicht wiederhergestellt werden.',
   'brew.data.error.stopDisconnected': 'Die Maschine ist getrennt, der Bezug konnte daher nicht gestoppt werden.',
   'brew.data.error.stopRejected': 'Die Maschine hat den Stopp-Befehl nicht angenommen.',
+  'brew.data.error.stopUnconfirmed': 'Die Maschine hat den Stopp nicht bestätigt. Tippe erneut auf Stopp.',
   'brew.data.error.skipDisconnected': 'Die Maschine ist getrennt, die Phase konnte daher nicht übersprungen werden.',
   'brew.data.error.skipRejected': 'Die Maschine hat den Überspringen-Befehl nicht angenommen.',
   'brew.data.error.connectBeforeMachineSettings': 'Vor dem Ändern der Maschineneinstellungen mit Decaid verbinden.',
