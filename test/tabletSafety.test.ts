@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import test from 'node:test'
 import { shouldAutoTareAtShotStart } from '../src/features/brew/liveShotState.ts'
+import { dispatchSocketFrame } from '../src/api/decaid/socketFrame.ts'
 import { requestMachineStop } from '../src/features/brew/stopRequest.ts'
 import { backgroundScaleScanDelayMs, BACKGROUND_SCALE_SCAN_MAX_DELAY_MS, shouldRunBackgroundScaleScan } from '../src/features/brew/sleepControl.ts'
 
@@ -111,4 +112,28 @@ test('M4: hot-water targets are only written on a user edit, never reconciled in
   assert.doesNotMatch(brewingSource, /hotWaterSettings\.reconcile|reconcileHotWater/)
   assert.match(brewingSource, /if \(hotWaterSettings\.observe\(frame\)\) setModel\(withHotWaterReadback\)/)
   assert.match(brewingSource, /isHotWater \? hotWaterSettings\.save\(update\.patch\)/)
+})
+
+test('M6: malformed frames are ignored, but handler errors are logged instead of swallowed', () => {
+  const logged: unknown[][] = []
+  const log = { error: (...args: unknown[]) => { logged.push(args) } }
+  const received: unknown[] = []
+
+  assert.equal(dispatchSocketFrame('/machine/snapshot', '{"state":"idle"}', (data) => received.push(data), log), true)
+  assert.deepEqual(received, [{ state: 'idle' }])
+
+  assert.equal(dispatchSocketFrame('/machine/snapshot', 'not json', () => assert.fail('handler must not run'), log), false)
+  assert.equal(logged.length, 0)
+
+  const failure = new ReferenceError('structuredClone is not defined')
+  assert.equal(dispatchSocketFrame('/machine/snapshot', '{}', () => { throw failure }, log), false)
+  assert.equal(logged.length, 1)
+  assert.match(String(logged[0][0]), /\/machine\/snapshot handler failed/)
+  assert.equal(logged[0][1], failure)
+})
+
+test('M6: both socket helpers dispatch through the logging frame handler', () => {
+  const socketSource = readFileSync(new URL('../src/api/decaid/socket.ts', import.meta.url), 'utf8')
+  assert.equal(socketSource.match(/dispatchSocketFrame<T(Data)?>\(path, event\.data, onData\)/g)?.length, 2)
+  assert.doesNotMatch(socketSource, /ignore malformed frames/)
 })
