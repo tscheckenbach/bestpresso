@@ -326,7 +326,7 @@ export function NewCoffeeWizard({ allProfiles, favoriteProfileSlots, onSetFavori
       {state.step === 'omni' && <OmniStep agtronBean={state.omni.agtronBean} agtronGround={state.omni.agtronGround} onChange={(patch) => dispatch({ type: 'patchOmni', patch })} />}
       {state.step === 'base' && <BaseStep dose={state.base.dose} targetYield={state.base.targetYield} frozen={state.base.frozen} profileId={state.base.profileId} allProfiles={allProfiles} suggestedName={suggestedProfile?.name} onChange={(patch) => dispatch({ type: 'patchBase', patch })} />}
       {state.step === 'start' && estimate && <StartStep estimate={estimate} offset={offset} grinder={grinder} applied={state.appliedWeber !== undefined} />}
-      {state.step === 'measure' && <MeasureStep draft={state.measurement} dose={state.base.dose} onLoadLatest={() => void loadLatest()} onMeasureTds={() => void measureTdsNow()} onToggleTaste={toggleTaste} onPatch={(patch) => dispatch({ type: 'patchMeasurement', patch })} busy={busy} warnings={measureWarnings} />}
+      {state.step === 'measure' && <MeasureStep draft={state.measurement} onLoadLatest={() => void loadLatest()} onMeasureTds={() => void measureTdsNow()} onToggleTaste={toggleTaste} onPatch={(patch) => dispatch({ type: 'patchMeasurement', patch })} busy={busy} warnings={measureWarnings} />}
       {state.step === 'correction' && correction && <CorrectionStep correction={correction} offset={offset} plateauFlow={state.measurement.plateauFlow} ey={state.measurement.ey} factors={factors} />}
       {state.step === 'save' && <SaveStep name={saveName} allProfiles={allProfiles} favoriteProfileSlots={favoriteProfileSlots} favoriteSlot={state.save.favoriteSlot} savedProfile={savedProfile} onChangeName={(name) => dispatch({ type: 'patchSave', patch: { newProfileName: name } })} onSelectSlot={(slot) => dispatch({ type: 'patchSave', patch: { favoriteSlot: slot } })} />}
     </div>
@@ -361,38 +361,41 @@ function BeanStep({ bean, onChange }: { bean: BeanDraft; onChange: (patch: Parti
   return <section className="nc-panel">
     <h2>{t('newCoffee.step.bean')}</h2>
     <div className="nc-row">
-      <div className="nc-field"><label>{t('newCoffee.bean.roaster')}</label><input type="text" value={bean.roaster} onChange={(event) => onChange({ roaster: event.target.value })} /></div>
-      <div className="nc-field"><label>{t('newCoffee.bean.name')}</label><input type="text" value={bean.name} onChange={(event) => onChange({ name: event.target.value })} /></div>
+      <div className="nc-field"><label>{t('newCoffee.bean.roaster')}<input type="text" value={bean.roaster} onChange={(event) => onChange({ roaster: event.target.value })} /></label></div>
+      <div className="nc-field"><label>{t('newCoffee.bean.name')}<input type="text" value={bean.name} onChange={(event) => onChange({ name: event.target.value })} /></label></div>
     </div>
     <div className="nc-field">
-      <label>{t('newCoffee.bean.kind')}</label>
-      <select value={bean.kind} onChange={(event) => onChange({ kind: event.target.value as BeanDraft['kind'] })}>
-        <option value="singleOrigin">{t('newCoffee.bean.kind.singleOrigin')}</option>
-        <option value="blend">{t('newCoffee.bean.kind.blend')}</option>
-      </select>
+      <label>{t('newCoffee.bean.kind')}
+        <select value={bean.kind} onChange={(event) => onChange({ kind: event.target.value as BeanDraft['kind'] })}>
+          <option value="singleOrigin">{t('newCoffee.bean.kind.singleOrigin')}</option>
+          <option value="blend">{t('newCoffee.bean.kind.blend')}</option>
+        </select>
+      </label>
     </div>
     <div className="nc-row">
-      <div className="nc-field"><label>{t('newCoffee.bean.country')}</label><input type="text" value={bean.country} onChange={(event) => onChange({ country: event.target.value })} /></div>
-      <div className="nc-field"><label>{t('newCoffee.bean.region')}</label><input type="text" value={bean.region} onChange={(event) => onChange({ region: event.target.value })} /></div>
+      <div className="nc-field"><label>{t('newCoffee.bean.country')}<input type="text" value={bean.country} onChange={(event) => onChange({ country: event.target.value })} /></label></div>
+      <div className="nc-field"><label>{t('newCoffee.bean.region')}<input type="text" value={bean.region} onChange={(event) => onChange({ region: event.target.value })} /></label></div>
     </div>
     <div className="nc-row">
       <div className="nc-field">
-        <label>{t('newCoffee.bean.processing')}</label>
-        <select value={bean.processing} onChange={(event) => onChange({ processing: event.target.value as ProcessingCode })}>
-          <option value="">{t('newCoffee.bean.processing.unset')}</option>
-          {PROCESSING_CODES.map((code) => <option key={code} value={code}>{translateKey(PROCESSING_KEY[code])}</option>)}
-        </select>
+        <label>{t('newCoffee.bean.processing')}
+          <select value={bean.processing} onChange={(event) => onChange({ processing: event.target.value as ProcessingCode })}>
+            <option value="">{t('newCoffee.bean.processing.unset')}</option>
+            {PROCESSING_CODES.map((code) => <option key={code} value={code}>{translateKey(PROCESSING_KEY[code])}</option>)}
+          </select>
+        </label>
       </div>
       <div className="nc-field">
-        <label>{t('newCoffee.bean.roastGrade')}</label>
-        <select value={bean.roastGrade} onChange={(event) => onChange({ roastGrade: event.target.value as RoastGradeCode })}>
-          <option value="">{t('newCoffee.bean.roastGrade.unset')}</option>
-          {ROAST_GRADE_CODES.map((code) => <option key={code} value={code}>{translateKey(ROAST_GRADE_KEY[code])}</option>)}
-        </select>
+        <label>{t('newCoffee.bean.roastGrade')}
+          <select value={bean.roastGrade} onChange={(event) => onChange({ roastGrade: event.target.value as RoastGradeCode })}>
+            <option value="">{t('newCoffee.bean.roastGrade.unset')}</option>
+            {ROAST_GRADE_CODES.map((code) => <option key={code} value={code}>{translateKey(ROAST_GRADE_KEY[code])}</option>)}
+          </select>
+        </label>
       </div>
     </div>
     <div className="nc-row">
-      <div className="nc-field"><label>{t('newCoffee.bean.roastDate')}</label><input type="date" value={bean.roastDate} disabled={bean.roastDateUnknown} onChange={(event) => onChange({ roastDate: event.target.value })} /></div>
+      <div className="nc-field"><label>{t('newCoffee.bean.roastDate')}<input type="date" value={bean.roastDate} disabled={bean.roastDateUnknown} onChange={(event) => onChange({ roastDate: event.target.value })} /></label></div>
       <label className="nc-checkbox"><input type="checkbox" checked={bean.roastDateUnknown} onChange={(event) => onChange({ roastDateUnknown: event.target.checked })} />{t('newCoffee.bean.roastDateUnknown')}</label>
     </div>
   </section>
@@ -403,8 +406,8 @@ function OmniStep({ agtronBean, agtronGround, onChange }: { agtronBean?: number;
     <h2>{t('newCoffee.step.omni')}</h2>
     <p className="nc-hint">{t('newCoffee.omni.hint')}</p>
     <div className="nc-row">
-      <div className="nc-field"><label>{t('newCoffee.omni.agtronBean')}</label><input type="number" step="0.01" value={agtronBean ?? ''} onChange={(event) => onChange({ agtronBean: event.target.value === '' ? undefined : Number(event.target.value) })} /></div>
-      <div className="nc-field"><label>{t('newCoffee.omni.agtronGround')}</label><input type="number" step="0.01" value={agtronGround ?? ''} onChange={(event) => onChange({ agtronGround: event.target.value === '' ? undefined : Number(event.target.value) })} /></div>
+      <div className="nc-field"><label>{t('newCoffee.omni.agtronBean')}<input type="number" step="0.01" value={agtronBean ?? ''} onChange={(event) => onChange({ agtronBean: event.target.value === '' ? undefined : Number(event.target.value) })} /></label></div>
+      <div className="nc-field"><label>{t('newCoffee.omni.agtronGround')}<input type="number" step="0.01" value={agtronGround ?? ''} onChange={(event) => onChange({ agtronGround: event.target.value === '' ? undefined : Number(event.target.value) })} /></label></div>
     </div>
   </section>
 }
@@ -416,15 +419,16 @@ function BaseStep({ dose, targetYield, frozen, profileId, allProfiles, suggested
   return <section className="nc-panel">
     <h2>{t('newCoffee.step.base')}</h2>
     <div className="nc-field">
-      <label>{t('newCoffee.base.profile')}{suggestedName && ` — ${t('newCoffee.base.profileSuggested', { name: suggestedName })}`}</label>
-      <select value={profileId ?? ''} onChange={(event) => onChange({ profileId: event.target.value || undefined })}>
-        <option value="">{t('newCoffee.base.profilePlaceholder')}</option>
-        {allProfiles.map((profile) => <option key={profile.id} value={profile.id}>{profile.name}</option>)}
-      </select>
+      <label>{t('newCoffee.base.profile')}{suggestedName && ` — ${t('newCoffee.base.profileSuggested', { name: suggestedName })}`}
+        <select value={profileId ?? ''} onChange={(event) => onChange({ profileId: event.target.value || undefined })}>
+          <option value="">{t('newCoffee.base.profilePlaceholder')}</option>
+          {allProfiles.map((profile) => <option key={profile.id} value={profile.id}>{profile.name}</option>)}
+        </select>
+      </label>
     </div>
     <div className="nc-row">
-      <div className="nc-field"><label>{t('newCoffee.base.dose')}</label><input type="number" step="0.1" value={dose} onChange={(event) => onChange({ dose: Number(event.target.value) })} /></div>
-      <div className="nc-field"><label>{t('newCoffee.base.targetYield')}</label><input type="number" step="0.1" value={targetYield} onChange={(event) => onChange({ targetYield: Number(event.target.value) })} /></div>
+      <div className="nc-field"><label>{t('newCoffee.base.dose')}<input type="number" step="0.1" value={dose} onChange={(event) => onChange({ dose: Number(event.target.value) })} /></label></div>
+      <div className="nc-field"><label>{t('newCoffee.base.targetYield')}<input type="number" step="0.1" value={targetYield} onChange={(event) => onChange({ targetYield: Number(event.target.value) })} /></label></div>
     </div>
     <label className="nc-checkbox"><input type="checkbox" checked={frozen} onChange={(event) => onChange({ frozen: event.target.checked })} />{t('newCoffee.base.frozen')}</label>
   </section>
@@ -446,8 +450,8 @@ function StartStep({ estimate, offset, grinder, applied }: { estimate: StartEsti
   </section>
 }
 
-function MeasureStep({ draft, dose, onLoadLatest, onMeasureTds, onToggleTaste, onPatch, busy, warnings }: {
-  draft: WizardState['measurement']; dose: number
+function MeasureStep({ draft, onLoadLatest, onMeasureTds, onToggleTaste, onPatch, busy, warnings }: {
+  draft: WizardState['measurement']
   onLoadLatest: () => void; onMeasureTds: () => void; onToggleTaste: (taste: Taste) => void
   onPatch: (patch: Partial<WizardState['measurement']>) => void; busy: boolean; warnings: readonly string[]
 }) {
@@ -466,13 +470,16 @@ function MeasureStep({ draft, dose, onLoadLatest, onMeasureTds, onToggleTaste, o
     <label className="nc-checkbox"><input type="checkbox" checked={draft.choked} onChange={(event) => onPatch({ choked: event.target.checked })} />{t('newCoffee.measure.choked')}</label>
     <div className="nc-row">
       <div className="nc-field">
-        <label>{t('newCoffee.measure.tds')}</label>
-        <input type="number" step="0.01" value={draft.tds ?? ''} onChange={(event) => onPatch({ tds: event.target.value === '' ? undefined : Number(event.target.value) })} />
+        <label>{t('newCoffee.measure.tds')}
+          <input type="number" step="0.01" value={draft.tds ?? ''} onChange={(event) => onPatch({ tds: event.target.value === '' ? undefined : Number(event.target.value) })} />
+        </label>
       </div>
-      <div className="nc-field"><label>{t('newCoffee.measure.ey')}</label><input type="text" readOnly value={draft.ey !== undefined ? localizeDecimalText(String(draft.ey)) : '—'} /></div>
+      <div className="nc-field"><label>{t('newCoffee.measure.ey')}<input type="text" readOnly value={draft.ey !== undefined ? localizeDecimalText(String(draft.ey)) : '—'} /></label></div>
     </div>
     <button className="nc-button" type="button" disabled={busy} onClick={onMeasureTds}>{t('newCoffee.measure.measureTds')}</button>
-    <p className="nc-hint">{t('newCoffee.measure.tasteTitle')} · {formatDecimal(dose, 0)} g</p>
+    {/* Just the section title (device test finding 11): the dose shown here previously ("Geschmack ·
+        18 g") described the dose, not the taste, and had no bearing on picking a taste. */}
+    <p className="nc-hint">{t('newCoffee.measure.tasteTitle')}</p>
     <div className="nc-taste-grid">
       {TASTE_OPTIONS.map((taste) => <button key={taste} type="button" aria-pressed={draft.tastes.includes(taste)} onClick={() => onToggleTaste(taste)}>{translateKey(TASTE_KEY[taste])}</button>)}
     </div>
@@ -501,7 +508,7 @@ function SaveStep({ name, allProfiles, favoriteProfileSlots, favoriteSlot, saved
   }
   return <section className="nc-panel">
     <h2>{t('newCoffee.step.save')}</h2>
-    <div className="nc-field"><label>{t('newCoffee.save.name')}</label><input type="text" placeholder={t('newCoffee.save.namePlaceholder')} value={name} onChange={(event) => onChangeName(event.target.value)} /></div>
+    <div className="nc-field"><label>{t('newCoffee.save.name')}<input type="text" placeholder={t('newCoffee.save.namePlaceholder')} value={name} onChange={(event) => onChangeName(event.target.value)} /></label></div>
     {!savedProfile && <div className="nc-field">
       <label>{t('newCoffee.save.favoriteSlot')}</label>
       <div className="nc-favorite-slots">

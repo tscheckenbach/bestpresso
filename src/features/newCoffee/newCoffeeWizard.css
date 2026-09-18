@@ -37,7 +37,9 @@
 .nc-panel { max-width: 640px; border-radius: 20px; padding: 20px; background: var(--nc-panel); border: 1px solid var(--nc-line); margin-bottom: 16px; }
 .nc-panel h2 { font-size: 16px; font-weight: 500; margin-bottom: 12px; }
 .nc-field { display: flex; flex-direction: column; gap: 6px; margin-bottom: 14px; }
-.nc-field label { font-size: 12px; color: var(--nc-muted); }
+/* The label now wraps its input/select (device test finding 11: programmatic label association for
+   screen readers), so it needs to be the flex column that stacks the label text above the control. */
+.nc-field label { font-size: 12px; color: var(--nc-muted); display: flex; flex-direction: column; gap: 6px; }
 .nc-field input[type="text"], .nc-field input[type="number"], .nc-field input[type="date"], .nc-field select, .nc-field textarea {
   min-height: 40px; border-radius: 10px; border: 1px solid var(--nc-line); background: var(--nc-input); color: var(--nc-fg); padding: 0 12px;
 }

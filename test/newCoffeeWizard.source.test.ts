@@ -14,6 +14,18 @@ test('the big Weber readout is localized in both the start and the correction st
   assert.doesNotMatch(wizard, /<strong>\{readout\.value\}<\/strong>/, 'no unlocalized readout.value left in a <strong>')
 })
 
+test('the taste section title no longer carries the unrelated dose ("Geschmack · 18 g") (device test finding 11)', () => {
+  assert.doesNotMatch(wizard, /tasteTitle'\)\} · \{formatDecimal\(dose, 0\)\} g/)
+  assert.match(wizard, /<p className="nc-hint">\{t\('newCoffee\.measure\.tasteTitle'\)\}<\/p>/)
+})
+
+test('every text/number/date/select form field wraps its control in its own <label> instead of a bare sibling (device test finding 11: accessibility)', () => {
+  // A `<label>...</label>` immediately followed by an unrelated `<input`/`<select` is the broken pattern
+  // (no programmatic association for screen readers); checkbox labels that already wrap their `<input>`
+  // are unaffected since the closing `</label>` there comes after the control, not before it.
+  assert.doesNotMatch(wizard, /<label>\{t\([^)]*\)\}<\/label>\s*<(input|select)/, 'no field label sits as a bare sibling of its control any more')
+})
+
 test('step 6 corrects from the pulled shot\'s actual ring, falling back to the applied value only when the shot has none (device test finding 8)', () => {
   assert.match(wizard, /const correctionBaseWeber = shotRing !== undefined \? ringToWeber\(shotRing, offset\) : state\.appliedWeber/)
   assert.match(wizard, /if \(state\.step !== 'correction' \|\| correctionBaseWeber === undefined\) return undefined/)
