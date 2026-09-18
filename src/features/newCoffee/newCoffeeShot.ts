@@ -7,6 +7,7 @@
 // needed here. `annotations.extras.kaffee` additionally carries the fields from the kaffee metadata
 // contract (coordinator note 2026-09-18) for the future VM-mirror plugin.
 import type { ShotAnnotations, ShotMeasurement, ShotRecord, ShotStateEvent } from '../../api/decaid/types.ts'
+import { parseGrinderSetting } from '../../domain/grinder.ts'
 import { ringTicks } from '../../domain/newCoffeeFormula.ts'
 import type { FlowSample, Taste } from '../../domain/newCoffeeFormula.ts'
 import { EG1_MOTOR_RPM } from './newCoffeeGrinder.ts'
@@ -32,6 +33,37 @@ export function shotDurationSeconds(shot: Pick<ShotRecord, 'measurements'>): num
 /** `event.shotId` only names a persisted shot once its timestamp is set (mirrors useBrewingData.ts). */
 export function shotIdFromStateEvent(event: Pick<ShotStateEvent, 'shotId' | 'timestamp'>): string | undefined {
   return event.shotId && Number.isFinite(Date.parse(event.timestamp ?? '')) ? event.shotId : undefined
+}
+
+// -- Correction basis (spec §4.1 step 5/6, device test finding 8) --------------------------------------
+//
+// The wizard blindly trusted `state.appliedWeber` (what it itself last wrote to the workflow) as the
+// basis for step 6's correction, even though the pulled shot's own `workflow.context.grinderSetting` is
+// the ring the machine actually ran with. They can disagree - someone nudges the ruler between "apply"
+// and pulling the shot, or an old/foreign shot gets picked up - and the correction must be computed from
+// reality, not from what the wizard thinks it applied.
+
+/** The ring the pulled shot actually ran with, from its own workflow context - undefined when missing or non-numeric. */
+export function shotGrinderRing(shot: Pick<ShotRecord, 'workflow'>): number | undefined {
+  return parseGrinderSetting(shot.workflow?.context?.grinderSetting)
+}
+
+/** True once the two ring readings differ by at least half a tick (0.05 ring units), i.e. not just float noise. */
+export function shotGrinderRingMismatch(shotRing: number | undefined, appliedRing: number | undefined, tolerance = 0.05): boolean {
+  return shotRing !== undefined && appliedRing !== undefined && Math.abs(shotRing - appliedRing) >= tolerance
+}
+
+/** True when the shot's own timestamp predates this assistant run - an old shot picked up by accident. */
+export function shotIsBeforeStart(shotTimestamp: string | undefined, startedAt: string): boolean {
+  if (!shotTimestamp) return false
+  const shotTime = Date.parse(shotTimestamp)
+  const startTime = Date.parse(startedAt)
+  return Number.isFinite(shotTime) && Number.isFinite(startTime) && shotTime < startTime
+}
+
+/** True when the shot ran with a different profile than the one this "New Coffee" run is built on. */
+export function shotRanDifferentProfile(shotProfileTitle: string | undefined, baseProfileTitle: string | undefined): boolean {
+  return Boolean(shotProfileTitle) && Boolean(baseProfileTitle) && shotProfileTitle !== baseProfileTitle
 }
 
 /** VM contract ticks on the ring scale ("1.0" -> 10); see `ringTicks` in the formula module. */

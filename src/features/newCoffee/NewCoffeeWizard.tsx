@@ -8,7 +8,7 @@ import { subscribe } from '../../api/decaid/socket.ts'
 import { getProfileById } from './newCoffeeApi.ts'
 import type { DecaidProfileRecord, ShotRecord, ShotStateEvent } from '../../api/decaid/types.ts'
 import type { BrewProfile } from '../../domain/brewing.ts'
-import { DEFAULT_GRINDER_OFFSET, formatGrinderSetting, weberToRing } from '../../domain/grinder.ts'
+import { DEFAULT_GRINDER_OFFSET, formatGrinderSetting, ringToWeber, weberToRing } from '../../domain/grinder.ts'
 import {
   correctionStep, extractionYield, GO_NUTS_REFERENCE, plateauFlow, roastAgeDays, SEED_TRIAGE_FACTORS,
   startEstimate, type Correction, type StartEstimate, type StartTermId, type Taste, type TriageFactors,
@@ -26,7 +26,10 @@ import { correctionReasoningText, formatStartTermValue } from './newCoffeeReason
 import { suggestedBaseProfile } from './newCoffeeWorkflow.ts'
 import { PROCESSING_CODES, ROAST_GRADE_CODES, WIZARD_STEPS, initialWizardState, newCoffeeReducer, roastAgeInputFromBean, type BeanDraft, type ProcessingCode, type RoastGradeCode, type WizardState } from './newCoffeeState.ts'
 import { beanDraftIsComplete } from './newCoffeeBean.ts'
-import { beverageWeightFromShot, flowSamplesFromShot, kaffeeRingTicks, shotDurationSeconds, shotIdFromStateEvent } from './newCoffeeShot.ts'
+import {
+  beverageWeightFromShot, flowSamplesFromShot, kaffeeRingTicks, shotDurationSeconds, shotGrinderRing, shotGrinderRingMismatch,
+  shotIdFromStateEvent, shotIsBeforeStart, shotRanDifferentProfile,
+} from './newCoffeeShot.ts'
 import type { Grinder } from './newCoffeeTypes.ts'
 import './newCoffeeWizard.css'
 
@@ -176,11 +179,17 @@ export function NewCoffeeWizard({ allProfiles, favoriteProfileSlots, onSetFavori
   })
 
   // -- Step 5: measurement -------------------------------------------------------------------------
+  // Assistant-start timestamp, captured once, so a stale shot pulled from before this run started can
+  // be flagged in step 5 (device test finding 8).
+  const wizardStartedAt = useRef(new Date().toISOString())
   const applyShotToDraft = (shot: ShotRecord) => {
     const flow = plateauFlow(flowSamplesFromShot(shot))
     dispatch({
       type: 'patchMeasurement',
-      patch: { shotId: shot.id, plateauFlow: flow, timeSeconds: shotDurationSeconds(shot), yieldGrams: beverageWeightFromShot(shot), saved: false },
+      patch: {
+        shotId: shot.id, plateauFlow: flow, timeSeconds: shotDurationSeconds(shot), yieldGrams: beverageWeightFromShot(shot), saved: false,
+        shotGrinderRing: shotGrinderRing(shot), shotTimestamp: shot.timestamp, shotProfileTitle: shot.workflow?.profile?.title,
+      },
     })
   }
   const loadLatest = () => run(async () => {
@@ -212,6 +221,25 @@ export function NewCoffeeWizard({ allProfiles, favoriteProfileSlots, onSetFavori
   // always toggles against the current accumulated state, never a stale render-time snapshot (finding 9).
   const toggleTaste = (taste: Taste) => dispatch({ type: 'toggleTaste', taste })
   const predictedRingTicks = state.appliedWeber !== undefined ? kaffeeRingTicks(weberToRing(state.appliedWeber, offset)) : undefined
+
+  // The pulled shot's own ring (device test finding 8) is the true correction basis - it can differ from
+  // what the wizard itself last applied (a ruler nudge between "Uebernehmen" and pulling the shot, or an
+  // old/foreign shot picked up by mistake), and step 6 must correct from reality, not from memory.
+  const shotRing = state.measurement.shotGrinderRing
+  const appliedRing = state.appliedWeber !== undefined ? weberToRing(state.appliedWeber, offset) : undefined
+  const shotRingMismatch = shotGrinderRingMismatch(shotRing, appliedRing)
+  const shotStale = shotIsBeforeStart(state.measurement.shotTimestamp, wizardStartedAt.current)
+  const shotProfileMismatch = shotRanDifferentProfile(state.measurement.shotProfileTitle, baseRecord?.profile?.title)
+  const correctionBaseWeber = shotRing !== undefined ? ringToWeber(shotRing, offset) : state.appliedWeber
+  const measureWarnings = useMemo(() => {
+    const warnings: string[] = []
+    if (!state.measurement.shotId) return warnings
+    if (shotRingMismatch) warnings.push(t('newCoffee.measure.grinderMismatch', { actual: localizeDecimalText(formatGrinderSetting(shotRing!)), applied: localizeDecimalText(formatGrinderSetting(appliedRing!)) }))
+    if (shotStale) warnings.push(t('newCoffee.measure.shotStale'))
+    if (shotProfileMismatch) warnings.push(t('newCoffee.measure.shotProfileMismatch', { name: state.measurement.shotProfileTitle ?? '' }))
+    return warnings
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [state.measurement.shotId, shotRingMismatch, shotStale, shotProfileMismatch, shotRing, appliedRing, state.measurement.shotProfileTitle])
   const saveMeasurement = () => run(async () => {
     if (!state.measurement.shotId) return
     await saveMeasurementToShot(state.measurement.shotId, {
@@ -226,9 +254,9 @@ export function NewCoffeeWizard({ allProfiles, favoriteProfileSlots, onSetFavori
 
   // -- Step 6: correction -----------------------------------------------------------------------------
   const correction: Correction | undefined = useMemo(() => {
-    if (state.step !== 'correction' || state.appliedWeber === undefined) return undefined
-    return correctionStep({ weber: state.appliedWeber, plateauFlow: state.measurement.plateauFlow, choked: state.measurement.choked, ey: state.measurement.ey, tastes: state.measurement.tastes }, factors)
-  }, [state.step, state.appliedWeber, state.measurement.plateauFlow, state.measurement.choked, state.measurement.ey, state.measurement.tastes, factors])
+    if (state.step !== 'correction' || correctionBaseWeber === undefined) return undefined
+    return correctionStep({ weber: correctionBaseWeber, plateauFlow: state.measurement.plateauFlow, choked: state.measurement.choked, ey: state.measurement.ey, tastes: state.measurement.tastes }, factors)
+  }, [state.step, correctionBaseWeber, state.measurement.plateauFlow, state.measurement.choked, state.measurement.ey, state.measurement.tastes, factors])
 
   const anotherShot = () => run(async () => {
     if (!baseRecord || !correction) return
@@ -298,7 +326,7 @@ export function NewCoffeeWizard({ allProfiles, favoriteProfileSlots, onSetFavori
       {state.step === 'omni' && <OmniStep agtronBean={state.omni.agtronBean} agtronGround={state.omni.agtronGround} onChange={(patch) => dispatch({ type: 'patchOmni', patch })} />}
       {state.step === 'base' && <BaseStep dose={state.base.dose} targetYield={state.base.targetYield} frozen={state.base.frozen} profileId={state.base.profileId} allProfiles={allProfiles} suggestedName={suggestedProfile?.name} onChange={(patch) => dispatch({ type: 'patchBase', patch })} />}
       {state.step === 'start' && estimate && <StartStep estimate={estimate} offset={offset} grinder={grinder} applied={state.appliedWeber !== undefined} />}
-      {state.step === 'measure' && <MeasureStep draft={state.measurement} dose={state.base.dose} onLoadLatest={() => void loadLatest()} onMeasureTds={() => void measureTdsNow()} onToggleTaste={toggleTaste} onPatch={(patch) => dispatch({ type: 'patchMeasurement', patch })} busy={busy} />}
+      {state.step === 'measure' && <MeasureStep draft={state.measurement} dose={state.base.dose} onLoadLatest={() => void loadLatest()} onMeasureTds={() => void measureTdsNow()} onToggleTaste={toggleTaste} onPatch={(patch) => dispatch({ type: 'patchMeasurement', patch })} busy={busy} warnings={measureWarnings} />}
       {state.step === 'correction' && correction && <CorrectionStep correction={correction} offset={offset} plateauFlow={state.measurement.plateauFlow} ey={state.measurement.ey} factors={factors} />}
       {state.step === 'save' && <SaveStep name={saveName} allProfiles={allProfiles} favoriteProfileSlots={favoriteProfileSlots} favoriteSlot={state.save.favoriteSlot} savedProfile={savedProfile} onChangeName={(name) => dispatch({ type: 'patchSave', patch: { newProfileName: name } })} onSelectSlot={(slot) => dispatch({ type: 'patchSave', patch: { favoriteSlot: slot } })} />}
     </div>
@@ -418,10 +446,10 @@ function StartStep({ estimate, offset, grinder, applied }: { estimate: StartEsti
   </section>
 }
 
-function MeasureStep({ draft, dose, onLoadLatest, onMeasureTds, onToggleTaste, onPatch, busy }: {
+function MeasureStep({ draft, dose, onLoadLatest, onMeasureTds, onToggleTaste, onPatch, busy, warnings }: {
   draft: WizardState['measurement']; dose: number
   onLoadLatest: () => void; onMeasureTds: () => void; onToggleTaste: (taste: Taste) => void
-  onPatch: (patch: Partial<WizardState['measurement']>) => void; busy: boolean
+  onPatch: (patch: Partial<WizardState['measurement']>) => void; busy: boolean; warnings: readonly string[]
 }) {
   return <section className="nc-panel">
     <h2>{t('newCoffee.step.measure')}</h2>
@@ -432,6 +460,9 @@ function MeasureStep({ draft, dose, onLoadLatest, onMeasureTds, onToggleTaste, o
       <div><label>{t('newCoffee.measure.plateauFlow')}</label><strong>{draft.plateauFlow !== undefined ? `${formatDecimal(draft.plateauFlow, 2)} ml/s` : '—'}</strong></div>
       <div><label>{t('newCoffee.measure.yield')}</label><strong>{draft.yieldGrams !== undefined ? `${formatDecimal(draft.yieldGrams, 1)} g` : '—'}</strong></div>
     </div>}
+    {/* Real ring the pulled shot ran with vs. this wizard's own applied value, staleness, foreign profile
+        (device test finding 8): shown right below the metrics, before the measured numbers are entered. */}
+    {warnings.map((message, index) => <p key={index} className="nc-hint" role="status">{message}</p>)}
     <label className="nc-checkbox"><input type="checkbox" checked={draft.choked} onChange={(event) => onPatch({ choked: event.target.checked })} />{t('newCoffee.measure.choked')}</label>
     <div className="nc-row">
       <div className="nc-field">

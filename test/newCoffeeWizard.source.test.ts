@@ -14,6 +14,12 @@ test('the big Weber readout is localized in both the start and the correction st
   assert.doesNotMatch(wizard, /<strong>\{readout\.value\}<\/strong>/, 'no unlocalized readout.value left in a <strong>')
 })
 
+test('step 6 corrects from the pulled shot\'s actual ring, falling back to the applied value only when the shot has none (device test finding 8)', () => {
+  assert.match(wizard, /const correctionBaseWeber = shotRing !== undefined \? ringToWeber\(shotRing, offset\) : state\.appliedWeber/)
+  assert.match(wizard, /if \(state\.step !== 'correction' \|\| correctionBaseWeber === undefined\) return undefined/)
+  assert.match(wizard, /return correctionStep\(\{ weber: correctionBaseWeber,/)
+})
+
 test('step 3 preselects the suggested base profile once ready, but never overrides an existing choice (device test finding 7)', () => {
   assert.match(wizard, /if \(boot !== 'ready' \|\| state\.base\.profileId\) return/)
   assert.match(wizard, /if \(suggestedProfile\?\.id\) dispatch\(\{ type: 'patchBase', patch: \{ profileId: suggestedProfile\.id \} \}\)/)

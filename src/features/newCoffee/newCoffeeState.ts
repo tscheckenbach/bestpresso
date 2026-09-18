@@ -50,6 +50,13 @@ export interface MeasurementDraft {
   ey?: number
   tastes: Taste[]
   saved: boolean
+  /** The pulled shot's own `workflow.context.grinderSetting`, parsed to a ring number - the true
+   * correction basis (device test finding 8), which may differ from what the wizard itself last applied. */
+  shotGrinderRing?: number
+  /** The pulled shot's own timestamp, to warn when it predates this assistant run. */
+  shotTimestamp?: string
+  /** The profile title the pulled shot actually ran with, to warn on a mismatch with the base profile. */
+  shotProfileTitle?: string
 }
 
 export interface SavedEntities {

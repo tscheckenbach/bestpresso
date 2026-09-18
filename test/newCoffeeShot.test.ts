@@ -3,7 +3,8 @@ import test from 'node:test'
 import type { ShotRecord } from '../src/api/decaid/types.ts'
 import {
   beverageWeightFromShot, buildShotUpdatePayload, flowSamplesFromShot, kaffeeRingTicks,
-  mapTastesToGeschmack, shotDurationSeconds, shotIdFromStateEvent, tasteNoteText,
+  mapTastesToGeschmack, shotDurationSeconds, shotGrinderRing, shotGrinderRingMismatch, shotIdFromStateEvent,
+  shotIsBeforeStart, shotRanDifferentProfile, tasteNoteText,
 } from '../src/features/newCoffee/newCoffeeShot.ts'
 
 test('flow samples keep only measurements with finite pressure and flow', () => {
@@ -90,6 +91,35 @@ test('the shot update payload keeps every existing annotation field and merges t
   const second = buildShotUpdatePayload({ annotations: payload.annotations }, { tastes: [], rolle: 'korrektur' })
   assert.equal(second.annotations.drinkTds, 9.2)
   assert.equal(second.annotations.drinkEy, 18.4)
+})
+
+test('shotGrinderRing reads the ring the shot actually pulled with (device test finding 8)', () => {
+  assert.equal(shotGrinderRing({ workflow: { context: { grinderSetting: '0.8' } } }), 0.8)
+  assert.equal(shotGrinderRing({ workflow: { context: {} } }), undefined)
+  assert.equal(shotGrinderRing({}), undefined)
+})
+
+test('a ring mismatch only fires once the difference is at least half a tick, not on float noise', () => {
+  assert.equal(shotGrinderRingMismatch(1.0, 0.8), true)
+  assert.equal(shotGrinderRingMismatch(0.8, 0.8), false)
+  assert.equal(shotGrinderRingMismatch(0.8000001, 0.8), false)
+  assert.equal(shotGrinderRingMismatch(undefined, 0.8), false)
+  assert.equal(shotGrinderRingMismatch(0.8, undefined), false)
+})
+
+test('a shot is flagged stale only when it predates the assistant start', () => {
+  const startedAt = '2026-09-18T12:00:00Z'
+  assert.equal(shotIsBeforeStart('2026-09-18T11:59:00Z', startedAt), true)
+  assert.equal(shotIsBeforeStart('2026-09-18T12:00:01Z', startedAt), false)
+  assert.equal(shotIsBeforeStart(undefined, startedAt), false)
+  assert.equal(shotIsBeforeStart('not-a-date', startedAt), false)
+})
+
+test('a profile mismatch only fires when both titles are known and differ', () => {
+  assert.equal(shotRanDifferentProfile('Go Nuts', 'Extractamundo Dos!'), true)
+  assert.equal(shotRanDifferentProfile('Extractamundo Dos!', 'Extractamundo Dos!'), false)
+  assert.equal(shotRanDifferentProfile(undefined, 'Extractamundo Dos!'), false)
+  assert.equal(shotRanDifferentProfile('Go Nuts', undefined), false)
 })
 
 test('a shot with no recorded grinder setting falls back to the explicit fallback text', () => {
