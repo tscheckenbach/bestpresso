@@ -14,6 +14,11 @@ test('the big Weber readout is localized in both the start and the correction st
   assert.doesNotMatch(wizard, /<strong>\{readout\.value\}<\/strong>/, 'no unlocalized readout.value left in a <strong>')
 })
 
+test('the wizard-state KV mirror is debounced by >= 1s instead of writing on every keystroke (device test finding 6)', () => {
+  assert.match(wizard, /kvSaveTimer\.current = setTimeout\(\(\) => \{[\s\S]*?\}, 1000\)/)
+  assert.match(wizard, /if \(kvSaveTimer\.current !== undefined && kvSavePending\.current\) void saveWizardResumeState\(kvSavePending\.current\)/, 'a pending save is flushed on unmount instead of dropped')
+})
+
 test('taste selection dispatches a toggleTaste action instead of recomputing from a render-closure array (device test finding 9)', () => {
   assert.match(wizard, /const toggleTaste = \(taste: Taste\) => dispatch\(\{ type: 'toggleTaste', taste \}\)/)
   assert.doesNotMatch(wizard, /state\.measurement\.tastes\.includes\(taste\)/, 'no closure-computed toggle left in the component')

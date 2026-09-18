@@ -90,11 +90,26 @@ export function NewCoffeeWizard({ allProfiles, favoriteProfileSlots, onSetFavori
     return () => { alive = false }
   }, [])
 
-  // Mirror every step to Decaid KV `store/kaffee/wizard` once booted, so a reopen can resume.
+  // Mirror the wizard state to Decaid KV `store/kaffee/wizard` once booted, so a reopen can resume.
+  // Debounced >= 1s of inactivity (device test finding 6): every keystroke used to fire its own POST
+  // (14 writes for one bean form), instead of one write once the person pauses or moves on.
+  const kvSaveTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
+  const kvSavePending = useRef<WizardState | undefined>(undefined)
   useEffect(() => {
     if (boot !== 'ready') return
-    void saveWizardResumeState(state).catch(() => undefined)
+    kvSavePending.current = state
+    if (kvSaveTimer.current !== undefined) clearTimeout(kvSaveTimer.current)
+    kvSaveTimer.current = setTimeout(() => {
+      kvSaveTimer.current = undefined
+      kvSavePending.current = undefined
+      void saveWizardResumeState(state).catch(() => undefined)
+    }, 1000)
   }, [state, boot])
+  // Flush a still-pending debounced save on unmount (closing the wizard right after the last edit,
+  // inside the 1s window, must not lose it).
+  useEffect(() => () => {
+    if (kvSaveTimer.current !== undefined && kvSavePending.current) void saveWizardResumeState(kvSavePending.current).catch(() => undefined)
+  }, [])
 
   const run = async (action: () => Promise<void>) => {
     setBusy(true)
