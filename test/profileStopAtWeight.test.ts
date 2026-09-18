@@ -93,7 +93,8 @@ test('restores the saved user yield when the current workflow lost it', () => {
   assert.equal(profileUserTargetNeedsWorkflowSync({}, 42), false)
   assert.equal(profileUserTargetNeedsWorkflowSync({ [BESTPRESSO_TARGET_YIELD_OVERRIDE_KEY]: 0 }, 42), true)
   assert.equal(profileUserTargetNeedsWorkflowSync({ [BESTPRESSO_TARGET_YIELD_OVERRIDE_KEY]: 0 }, null), false)
-  assert.match(brewingData, /profileTargetNeedsWorkflowSync\(restoredRecord\?\.profile, restoredRecord\?\.metadata, workflow\.context\?\.targetYield\)/)
+  // Tablet fork: the boot restore no longer rewrites the workflow (M7, see tabletSafety.test.ts); the helper stays for explicit selections.
+  assert.doesNotMatch(brewingData, /restoredRecord/)
 })
 
 test('restores a stored pour-over target when the active workflow lost it', () => {

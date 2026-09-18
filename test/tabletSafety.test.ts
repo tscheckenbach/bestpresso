@@ -105,7 +105,7 @@ test('M4: connecting a scale does not rewrite Decaid settings', () => {
 
 test('M4: booting the skin does not copy machine flush settings into the workflow', () => {
   assert.doesNotMatch(brewingSource, /rinseWorkflowPatchFromMachineSettings|getMachineSettings/)
-  assert.match(bootSource, /let workflow = rememberFlushDuration\(initialWorkflow\)/)
+  assert.match(bootSource, /const workflow = rememberFlushDuration\(initialWorkflow\)/)
 })
 
 test('M4: hot-water targets are only written on a user edit, never reconciled in the background', () => {
@@ -136,4 +136,19 @@ test('M6: both socket helpers dispatch through the logging frame handler', () =>
   const socketSource = readFileSync(new URL('../src/api/decaid/socket.ts', import.meta.url), 'utf8')
   assert.equal(socketSource.match(/dispatchSocketFrame<T(Data)?>\(path, event\.data, onData\)/g)?.length, 2)
   assert.doesNotMatch(socketSource, /ignore malformed frames/)
+})
+
+test('M7: booting the skin never rewrites the workflow', () => {
+  // Boot = initial load until the machine snapshot subscription starts.
+  assert.notEqual(bootSource.length, 0)
+  assert.doesNotMatch(bootSource, /updateWorkflow|setMachineProfile|updateProfile|setSharedSetting/)
+  assert.doesNotMatch(bootSource, /workflowValuesForProfile|profileTargetNeedsWorkflowSync|rememberedProfileId/)
+  assert.match(bootSource, /const activeProfile = activeProfileForWorkflow\(domainProfiles, records, workflow\)/)
+})
+
+test('M7: a profile is only pushed to the workflow by an explicit selection or edit', () => {
+  const pushes = brewingSource.match(/updateWorkflow\(workflowValuesForProfile\(/g) ?? []
+  const selectProfile = brewingSource.slice(brewingSource.indexOf('const selectProfile = '))
+  assert.ok(pushes.length >= 1)
+  assert.match(selectProfile, /workflowValuesForProfile\(/)
 })

@@ -612,37 +612,18 @@ export function useBrewingData() {
     const shotHistoryRequest = getShotHistory()
       .then((history) => ({ history, failed: false }))
       .catch(() => ({ history: null, failed: true }))
-    const rememberedProfileRequest = getSharedSetting<unknown>(LAST_SELECTED_PROFILE_SHARED_KEY)
-      .then((value) => normalizeRememberedProfileId(value) ?? storedLastSelectedProfileId())
-      .catch(storedLastSelectedProfileId)
 
-    Promise.all([getWorkflow(), getProfiles(), getFavoriteAssignments().catch(() => null), latestShotRequest, shotHistoryRequest, rememberedProfileRequest])
-      .then(async ([initialWorkflow, records, assignments, latestShot, historyResult, rememberedProfileId]) => {
+    Promise.all([getWorkflow(), getProfiles(), getFavoriteAssignments().catch(() => null), latestShotRequest, shotHistoryRequest])
+      .then(([initialWorkflow, records, assignments, latestShot, historyResult]) => {
         if (disposed) return
         profileRecords.current = records
         favoriteAssignments.current = assignments
         // The workflow's rinseData is what Decaid uploads to the machine; booting the skin does not rewrite it.
-        let workflow = rememberFlushDuration(initialWorkflow)
-        let domainProfiles = profileRecordsToDomain(records, workflow, fixtureProfiles)
-        const workflowProfile = activeProfileForWorkflow(domainProfiles, records, workflow)
-        const restoredProfileId = resolveRememberedProfileId(domainProfiles.map((profile) => profile.id), rememberedProfileId, workflowProfile?.id)
-        if (restoredProfileId) {
-          const restoredProfile = domainProfiles.find((profile) => profile.id === restoredProfileId)
-          const restoredRecord = records.find((record) => (record.id || record.profile?.title) === restoredProfileId)
-          const targetOverrideNeedsSync = profileTargetNeedsWorkflowSync(restoredRecord?.profile, restoredRecord?.metadata, workflow.context?.targetYield)
-          const shouldRestoreProfile = restoredProfileId !== workflowProfile?.id || targetOverrideNeedsSync
-          if (shouldRestoreProfile && restoredProfile && restoredRecord?.profile?.steps?.length) {
-            const workflowBeforeProfileRestore = workflow
-            try {
-              workflow = await updateWorkflow(workflowValuesForProfile(restoredRecord, restoredProfile).patch)
-              if (disposed) return
-              domainProfiles = profileRecordsToDomain(records, workflow, fixtureProfiles)
-            } catch {
-              workflow = workflowBeforeProfileRestore
-              domainProfiles = profileRecordsToDomain(records, workflow, fixtureProfiles)
-            }
-          }
-        }
+        const workflow = rememberFlushDuration(initialWorkflow)
+        // The machine's workflow is the source of truth on boot. Re-applying the remembered
+        // profile here silently replaced profiles and target weights chosen elsewhere (Decaid,
+        // another skin, REST), so the skin only adopts what the workflow already holds.
+        const domainProfiles = profileRecordsToDomain(records, workflow, fixtureProfiles)
         const slots = resolveFavoriteProfileSlots(domainProfiles, assignments)
         const activeProfile = activeProfileForWorkflow(domainProfiles, records, workflow)
         if (activeProfile) storeLastSelectedProfileIdLocally(activeProfile.id)
