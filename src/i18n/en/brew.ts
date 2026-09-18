@@ -7,6 +7,13 @@ export const brewEn = {
   'brew.metric.temperatureRange': 'Temperature range',
   'brew.metric.grindSize': 'Grind size',
   'brew.metric.dose': 'Dose',
+  'brew.metric.grinderSubtext': 'EG-1 · Ring {ring}',
+
+  // EG-1 Weber/Ring switcher (BrewingPanel.tsx grind metric, ProfilesPanel.tsx grind detail)
+  'brew.grinder.variant.weber': 'Weber',
+  'brew.grinder.variant.ring': 'Ring',
+  'brew.grinder.hint.ring': 'Ring {value}',
+  'brew.grinder.hint.weber': 'Weber {value}',
 
   // Shared fallback names (used from several files)
   'brew.stage.extractionFallback': 'Extraction',

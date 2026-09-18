@@ -9,6 +9,13 @@ export const brewDe = {
   'brew.metric.temperatureRange': 'Temperaturbereich',
   'brew.metric.grindSize': 'Mahlgrad',
   'brew.metric.dose': 'Dosis',
+  'brew.metric.grinderSubtext': 'EG-1 · Ring {ring}',
+
+  // EG-1 Weber/Ring-Umschalter (BrewingPanel.tsx Mahlgrad-Metrik, ProfilesPanel.tsx Mahlgrad-Detail)
+  'brew.grinder.variant.weber': 'Weber',
+  'brew.grinder.variant.ring': 'Ring',
+  'brew.grinder.hint.ring': 'Ring {value}',
+  'brew.grinder.hint.weber': 'Weber {value}',
 
   // Shared fallback names (used from several files)
   'brew.stage.extractionFallback': 'Extraktion',

@@ -6,7 +6,7 @@ import { decimalSeparator, formatNumber, t } from '../../i18n/index.ts'
 import { NumericKeypad } from './NumericKeypad'
 import { ValueAdjustmentContext } from './ValueAdjustmentContext'
 import type { ValueAdjustmentMode, ValueAdjustmentRequest } from './ValueAdjustmentContext'
-import { appendNumericKey, gestureIncrement, maximumGesturePointers, normalizedAdjustmentValue as normalizedValue, normalizedNumericDraft, numericDraftRangeIssue, removeNumericKey } from './valueAdjustmentGestures'
+import { appendNumericKey, gestureIncrement, linkedVariantValue, maximumGesturePointers, normalizedAdjustmentValue as normalizedValue, normalizedNumericDraft, numericDraftRangeIssue, removeNumericKey } from './valueAdjustmentGestures'
 
 const SUGGESTION_STORAGE_KEY = 'bestpresso.value-adjustment-suggestions.v2'
 type SuggestionStore = Partial<Record<ValueAdjustmentRequest['suggestionKey'], number[]>>
@@ -476,7 +476,11 @@ function ValueAdjustmentScreen({ request, onClose }: { request: ValueAdjustmentR
     if (!nextVariant) return
     if (activeVariantId) variantValues.current[activeVariantId] = normalizedValue(visualValueRef.current, activeRequest)
     const nextRequest = { ...request, ...nextVariant }
-    const nextValue = normalizedValue(variantValues.current[variantId] ?? nextVariant.value, nextRequest)
+    const activeOffset = activeVariant?.linkedOffset
+    const nextOffset = nextVariant.linkedOffset
+    const nextValue = activeOffset !== undefined && nextOffset !== undefined
+      ? normalizedValue(linkedVariantValue(visualValueRef.current, activeOffset, nextOffset), nextRequest)
+      : normalizedValue(variantValues.current[variantId] ?? nextVariant.value, nextRequest)
     stopAnimation()
     if (directEntryAnimation.current !== null) window.clearTimeout(directEntryAnimation.current)
     directEntryAnimation.current = null
