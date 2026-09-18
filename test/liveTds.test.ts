@@ -177,3 +177,9 @@ test('closing during the measurement writes nothing and sets no state afterwards
   assert.match(action, /tds = await measureLiveTds\(\)[\s\S]*if \(!mounted\.current\) return\s*await save\(tds\)/)
   assert.match(action, /return \(\) => \{ mounted\.current = false \}/)
 })
+
+test('the TDS button keeps a fixed minimum width so the header metrics do not shift between labels', () => {
+  const styles = readFileSync(new URL('../src/styles/index.css', import.meta.url), 'utf8')
+  assert.match(styles, /\.live-pull-action--tds \{ min-width:220px;/)
+  assert.match(styles, /@media\(max-width:600px\)\{[^\n]*\.live-pull-action--tds\{min-width:140px\}/)
+})

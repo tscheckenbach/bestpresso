@@ -71,7 +71,7 @@ export const brewDe = {
   // LiveTdsAction.tsx ("TDS messen" im Fenster des beendeten Bezugs)
   'brew.liveTds.measure': 'TDS messen',
   'brew.liveTds.ariaLabel': 'TDS dieses Bezugs mit dem DiFluid R2 messen',
-  'brew.liveTds.waitingForShot': 'Bezug wird gespeichert …',
+  'brew.liveTds.waitingForShot': 'Wird gespeichert …',
   'brew.liveTds.measuring': 'Messe …',
   'brew.liveTds.saving': 'Speichere …',
   'brew.liveTds.retry': 'Erneut versuchen',
