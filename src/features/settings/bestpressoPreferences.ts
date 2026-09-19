@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { DEFAULT_GRINDER_OFFSET, normalizeGrinderOffset } from '../../domain/grinder.ts'
 import type { TemperatureUnit } from '../../domain/temperature'
 import { resolveLanguage, setActiveLanguage, type LanguagePreference } from '../../i18n/index.ts'
+import type { ChartMode } from '../brew/brewingControlChart.ts'
 import type { ClockFormat } from '../sleep/deviceTime'
 import { DEFAULT_SCREENSAVER_BRIGHTNESS, LEGACY_SCREENSAVER_BRIGHTNESS } from './displayBrightnessDefaults.ts'
 
@@ -17,6 +18,7 @@ export interface BestpressoPreferences {
   clockFormat: ClockFormat
   screensaverBrightness: number
   language: LanguagePreference
+  brewingChartMode: ChartMode
   /** EG-1: Weber value from burr lock = ring value + this offset. */
   grinderOffset: number
 }
@@ -34,6 +36,7 @@ export const DEFAULT_BESTPRESSO_PREFERENCES: BestpressoPreferences = {
   clockFormat: 'device',
   screensaverBrightness: DEFAULT_SCREENSAVER_BRIGHTNESS,
   language: 'auto',
+  brewingChartMode: 'simple',
   grinderOffset: DEFAULT_GRINDER_OFFSET,
 }
 
@@ -63,6 +66,7 @@ export function normalizeBestpressoPreferences(value: unknown): BestpressoPrefer
     temperatureUnit,
     clockFormat: candidate.clockFormat === '12h' || candidate.clockFormat === '24h' ? candidate.clockFormat : 'device',
     language: candidate.language === 'en' || candidate.language === 'de' ? candidate.language : 'auto',
+    brewingChartMode: candidate.brewingChartMode === 'pro' ? 'pro' : 'simple',
     grinderOffset: normalizeGrinderOffset(candidate.grinderOffset),
   }
 }

@@ -68,6 +68,7 @@ test('water warning preferences remain ordered and within the reservoir control 
     clockFormat: 'device',
     screensaverBrightness: 60,
     language: 'auto',
+    brewingChartMode: 'simple',
     grinderOffset: 5,
   })
   const maximum = normalizeBestpressoPreferences({ waterCriticalLevelMl: 9_000, waterWarningLevelMl: 9_000 })
@@ -139,4 +140,11 @@ test('EG-1 grinder offset defaults to 5.0 and is normalized to one tick', () => 
   assert.equal(normalizeBestpressoPreferences(undefined).grinderOffset, 5)
   assert.equal(normalizeBestpressoPreferences({ grinderOffset: 4.46 }).grinderOffset, 4.5)
   assert.equal(normalizeBestpressoPreferences({ grinderOffset: 'x' }).grinderOffset, 5)
+})
+
+test('brewing control chart mode defaults safely and preserves only supported values', () => {
+  assert.equal(normalizeBestpressoPreferences(undefined).brewingChartMode, 'simple')
+  assert.equal(normalizeBestpressoPreferences({ brewingChartMode: 'pro' }).brewingChartMode, 'pro')
+  assert.equal(normalizeBestpressoPreferences({ brewingChartMode: 'simple' }).brewingChartMode, 'simple')
+  assert.equal(normalizeBestpressoPreferences({ brewingChartMode: 'expert' as never }).brewingChartMode, 'simple')
 })

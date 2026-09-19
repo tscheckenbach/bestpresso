@@ -62,6 +62,17 @@ test('German translates exactly the English keys with the same placeholders and 
   }
 })
 
+test('BCC visible text is complete in German and English', () => {
+  const englishKeys = Object.keys(en).filter((key) => key.startsWith('brew.bcc.')).sort()
+  const germanKeys = Object.keys(de).filter((key) => key.startsWith('brew.bcc.')).sort()
+  assert.ok(englishKeys.length >= 25)
+  assert.deepEqual(germanKeys, englishKeys)
+  for (const key of englishKeys) {
+    assert.ok(String(en[key as keyof typeof en]).trim(), key)
+    assert.ok(String(de[key as keyof typeof de]).trim(), key)
+  }
+})
+
 test('auto follows the first supported device language and falls back to English', () => {
   assert.equal(resolveLanguage('auto', ['de-DE', 'en-US']), 'de')
   assert.equal(resolveLanguage('auto', ['de-CH']), 'de')

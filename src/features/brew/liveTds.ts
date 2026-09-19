@@ -6,9 +6,10 @@
 // fields (rolle, vorhersage, geschmack, ...).
 import type { ShotAnnotations, ShotRecord } from '../../api/decaid/types.ts'
 import { extractionYield } from '../../domain/newCoffeeFormula.ts'
-import { formatDecimal, t } from '../../i18n/index.ts'
+import { activeLanguage, t } from '../../i18n/index.ts'
 import { getShotById, NewCoffeeApiError, updateShot } from '../newCoffee/newCoffeeApi.ts'
 import { measureTds, SensorNotFoundError } from '../newCoffee/newCoffeeOrchestrator.ts'
+import { formatExtractionYield, formatTds, type SupportedLocale } from './brewingControlChart.ts'
 
 const positive = (value: unknown) => typeof value === 'number' && Number.isFinite(value) && value > 0 ? value : undefined
 
@@ -101,6 +102,11 @@ export async function saveLiveTds(shotId: string, tds: number, fallbackYield: nu
   return { tds, ey }
 }
 
-/** "TDS 9,52 % · EY 19,3 %" - EY shows "—" when dose or beverage weight was unknown. */
-export const liveTdsResultText = (tds: number, ey: number | undefined) =>
-  t('brew.liveTds.result', { tds: formatDecimal(tds, 2), ey: ey === undefined ? '—' : formatDecimal(ey, 1) })
+/** Compact BCC result line; EXT stays unavailable when dose or beverage weight was unknown. */
+export const liveTdsResultText = (tds: number, ey: number | undefined) => {
+  const locale: SupportedLocale = activeLanguage() === 'de' ? 'de-DE' : 'en-US'
+  return t('brew.bcc.currentReadout', {
+    ext: ey === undefined ? '—' : formatExtractionYield(ey, locale) ?? '—',
+    tds: formatTds(tds, locale) ?? '—',
+  })
+}

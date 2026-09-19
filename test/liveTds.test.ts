@@ -55,8 +55,8 @@ test('the payload never carries wizard-only fields', () => {
 test('result text uses the decimal comma in German', () => {
   setActiveLanguage('de')
   try {
-    assert.equal(liveTdsResultText(9.523, 19.04), 'TDS 9,52 % · EY 19,0 %')
-    assert.equal(liveTdsResultText(9.5, undefined), 'TDS 9,50 % · EY — %')
+    assert.equal(liveTdsResultText(9.523, 19.04), 'Aktueller Bezug · EXT 19,0 % · TDS 9,52 %')
+    assert.equal(liveTdsResultText(9.5, undefined), 'Aktueller Bezug · EXT — % · TDS 9,50 %')
   } finally {
     setActiveLanguage('en')
   }
