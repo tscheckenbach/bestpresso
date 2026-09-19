@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { memo, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { CSSProperties, KeyboardEvent, PointerEvent } from 'react'
 import { localizeDecimalText, t } from '../../i18n/index.ts'
 import { Metric } from '../../components/Metric/Metric'
@@ -28,7 +28,7 @@ interface CarouselDrag {
   moved: boolean
 }
 
-export function BrewingPanel({ profiles, activeProfileId, settingsDisabled, demoMode = false, onUpdateProfile, onSelectProfile, onStartDemoBrew, onManageProfiles }: { profiles: BrewProfile[]; activeProfileId?: string; settingsDisabled?: boolean; demoMode?: boolean; onUpdateProfile: (profileId: string, setting: EditableProfileSetting, value: number) => void; onSelectProfile: (profileId: string) => Promise<boolean>; onStartDemoBrew?: (profileId: string) => void; onManageProfiles: () => void }) {
+function BrewingPanelComponent({ profiles, activeProfileId, settingsDisabled, demoMode = false, onUpdateProfile, onSelectProfile, onStartDemoBrew, onManageProfiles }: { profiles: BrewProfile[]; activeProfileId?: string; settingsDisabled?: boolean; demoMode?: boolean; onUpdateProfile: (profileId: string, setting: EditableProfileSetting, value: number) => void; onSelectProfile: (profileId: string) => Promise<boolean>; onStartDemoBrew?: (profileId: string) => void; onManageProfiles: () => void }) {
   const { preferences } = useBestpressoPreferences()
   const temperatureUnit = preferences.temperatureUnit
   const selectedIndex = profiles.findIndex((profile) => profile.id === activeProfileId)
@@ -246,7 +246,7 @@ export function BrewingPanel({ profiles, activeProfileId, settingsDisabled, demo
   }
 
   return <section className="brew-panel">
-    <div ref={carousel} className={`profile-carousel${dragProgress !== 0 ? ' profile-carousel--dragging' : ''}`} aria-label={t('brew.panel.carouselAriaLabel')} aria-roledescription="carousel" tabIndex={0} onKeyDown={handleKeyDown} onPointerDown={handlePointerDown} onPointerMove={handlePointerMove} onPointerUp={handlePointerUp} onPointerCancel={cancelPointerGesture} onContextMenu={demoMode ? (event) => event.preventDefault() : undefined}>
+    <div ref={carousel} className={`profile-carousel${dragProgress !== 0 ? ' profile-carousel--dragging' : ''}`} aria-label={t('brew.panel.carouselAriaLabel')} aria-roledescription={t('common.accessibility.carousel')} tabIndex={0} onKeyDown={handleKeyDown} onPointerDown={handlePointerDown} onPointerMove={handlePointerMove} onPointerUp={handlePointerUp} onPointerCancel={cancelPointerGesture} onContextMenu={demoMode ? (event) => event.preventDefault() : undefined}>
       {profiles.map((profile, index) => {
         const offset = wrappedProfileOffset(index, activeIndex - dragProgress, profiles.length)
         const position = profileCardPosition(offset)
@@ -279,3 +279,5 @@ export function BrewingPanel({ profiles, activeProfileId, settingsDisabled, demo
     </div>
   </section>
 }
+
+export const BrewingPanel = memo(BrewingPanelComponent)

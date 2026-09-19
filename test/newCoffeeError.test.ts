@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict'
-import test from 'node:test'
+import test, { before } from 'node:test'
 import { translateWizardErrorMessage } from '../src/features/newCoffee/newCoffeeError.ts'
-import { setActiveLanguage } from '../src/i18n/index.ts'
+import { loadLanguage, setActiveLanguage } from '../src/i18n/index.ts'
+
+before(() => loadLanguage('de'))
 
 test('known error codes are translated (device test finding 5: "sensorNotFound" showed up raw)', () => {
   assert.equal(translateWizardErrorMessage('sensorNotFound'), 'TDS sensor not found. Enter the value by hand.')

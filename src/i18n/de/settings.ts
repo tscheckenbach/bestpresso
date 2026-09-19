@@ -199,6 +199,8 @@ export const settingsDe = {
   'settings.experience.playSound': 'Ton bei Bezugsende abspielen',
   'settings.experience.appearance.eyebrow': 'Erscheinungsbild',
   'settings.experience.appearance.title': 'Anzeige',
+  'settings.experience.animations': 'Animationen',
+  'settings.experience.animationsHint': 'Statusring, Effekte der Favoritenkarte und weiche Dampfanzeige. Aus spart Rechenleistung.',
   'settings.experience.bestpressoTheme': 'Bestpresso-Design',
   'settings.experience.bestpressoThemeHint': 'Der helle Modus ist in der Beta-Phase. Dunkel ist die Standardeinstellung.',
   'settings.theme.dark': 'Dunkel',

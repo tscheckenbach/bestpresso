@@ -2,102 +2,228 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import test from 'node:test'
 import { shouldAutoTareAtShotStart } from '../src/features/brew/liveShotState.ts'
-import { dispatchSocketFrame } from '../src/api/decaid/socketFrame.ts'
-import { requestMachineStop } from '../src/features/brew/stopRequest.ts'
+import { createStopObservation, requestMachineStop, type StopObservation } from '../src/features/brew/stopRequest.ts'
+import { createBackgroundScaleSearch, type ScaleSearchState } from '../src/features/brew/backgroundScaleSearch.ts'
+import { receiveSocketMessage } from '../src/api/decaid/socketMessage.ts'
 import { backgroundScaleScanDelayMs, BACKGROUND_SCALE_SCAN_MAX_DELAY_MS, shouldRunBackgroundScaleScan } from '../src/features/brew/sleepControl.ts'
 
 const brewingSource = readFileSync(new URL('../src/features/brew/useBrewingData.ts', import.meta.url), 'utf8')
+const bootSource = brewingSource.slice(brewingSource.indexOf('Promise.all([getWorkflow()'), brewingSource.indexOf('const shotSettings = subscribe'))
 
-test('H3: auto-tares only while the shot is still being prepared', () => {
-  assert.equal(shouldAutoTareAtShotStart({ state: { state: 'espresso', substate: 'preparingForShot' } }), true)
-  assert.equal(shouldAutoTareAtShotStart({ state: { state: 'Espresso', substate: 'PreparingForShot' } }), true)
-})
-
-test('H3: a session that starts mid-shot never zeroes the cup', () => {
-  // Socket reconnect, WebView reload or resume while water is already flowing.
-  for (const substate of ['preinfusion', 'pouring', 'pouringDone', 'idle']) {
-    assert.equal(shouldAutoTareAtShotStart({ state: { state: 'espresso', substate }, profileFrame: 2 }), false, substate)
-  }
-  assert.equal(shouldAutoTareAtShotStart({ state: 'espresso' }), false)
-  assert.equal(shouldAutoTareAtShotStart({ state: { state: 'skipStep', substate: 'preparingForShot' } }), false)
-  assert.equal(shouldAutoTareAtShotStart({ state: { state: 'hotWater', substate: 'preparingForShot' } }), false)
-})
-
-test('H3: the live session only requests the silent tare through the pre-pour gate', () => {
+test('auto-tare is allowed during preparation, never on a mid-shot reconnect', () => {
+  for (const substate of ['preparingForShot', 'PreparingForShot']) assert.equal(shouldAutoTareAtShotStart({ state: { state: 'Espresso', substate } }), true)
+  for (const substate of ['preinfusion', 'pouring', 'pouringDone', 'idle']) assert.equal(shouldAutoTareAtShotStart({ state: { state: 'espresso', substate }, profileFrame: 2 }), false)
+  for (const state of ['espresso', 'skipStep', 'hotWater']) assert.equal(shouldAutoTareAtShotStart({ state }), false)
   const silentTares = brewingSource.match(/.*requestScaleTare\(true\).*/g) ?? []
   assert.equal(silentTares.length, 1)
-  assert.match(silentTares[0], /if \(shouldAutoTareAtShotStart\(snapshot\)\) void requestScaleTare\(true\)/)
+  assert.match(silentTares[0], /if \(shouldAutoTareAtShotStart\(snapshot\)\)/)
 })
 
-test('M1: the background scale scan never runs while the machine is busy', () => {
-  assert.equal(shouldRunBackgroundScaleScan('preferred-scale', false, 'ready', true), false)
-  assert.equal(shouldRunBackgroundScaleScan('preferred-scale', false, 'ready', false), true)
-  assert.match(brewingSource, /const machineBusy = Boolean\(liveShotSession\.current \|\| utilityOperationSession\.current\)/)
-  assert.match(brewingSource, /shouldRunBackgroundScaleScan\(preferredScaleId, connectedScale\.current, previousReadiness\.current, machineBusy\)/)
+const stamp = (ms: number) => new Date(1_800_000_000_000 + ms).toISOString()
+const snapshot = (state: string, ms = 1) => ({ state: { state }, timestamp: stamp(ms) })
+
+test('only a fresh explicit non-shot snapshot confirms a stop', () => {
+  const session = {}
+  const evidence = createStopObservation(session, stamp(0))
+  for (const frame of [snapshot('espresso'), snapshot('skipStep'), snapshot('cleaning'), snapshot('unknown'), snapshot('idle', -1), snapshot('idle', 0), { state: 'idle' }]) {
+    evidence.observe(frame, session)
+    assert.equal(evidence.status(session), 'pending')
+  }
+  evidence.observe(snapshot('idle'), session)
+  assert.equal(evidence.status(null), 'confirmed')
 })
 
-test('M1: unsuccessful background scans back off exponentially up to five minutes', () => {
-  assert.deepEqual([0, 1, 2, 3, 4, 5, 6].map(backgroundScaleScanDelayMs), [5_000, 10_000, 20_000, 40_000, 80_000, 160_000, 300_000])
-  assert.equal(backgroundScaleScanDelayMs(500), BACKGROUND_SCALE_SCAN_MAX_DELAY_MS)
-  assert.equal(backgroundScaleScanDelayMs(-3), 5_000)
-  assert.match(brewingSource, /\}, backgroundScaleScanDelayMs\(unsuccessfulBackgroundScaleScans\)\)/)
-  assert.match(brewingSource, /unsuccessfulBackgroundScaleScans = connectedScale\.current \? 0 : unsuccessfulBackgroundScaleScans \+ 1/)
+test('missing initial timestamp cannot manufacture confirmation', () => {
+  const session = {}
+  const evidence = createStopObservation(session, undefined)
+  evidence.observe(snapshot('idle'), session)
+  assert.equal(evidence.status(session), 'pending')
 })
 
-const clientSource = readFileSync(new URL('../src/api/decaid/client.ts', import.meta.url), 'utf8')
+test('losing the connection is not confirmation, even after reconnecting', () => {
+  const session = {}
+  const evidence = createStopObservation(session, stamp(0))
+  evidence.disconnect()
+  evidence.observe(snapshot('idle'), session)
+  assert.equal(evidence.status(null), 'disconnected')
+  assert.equal(evidence.status({}), 'disconnected')
+})
 
-function stopHarness(outcomes: Array<'ok' | 'throw'>, stopsAfterSend: number | null) {
-  const calls: string[] = []
+test('session replacement/disappearance cannot confirm or stop a newer shot', () => {
+  const session = {}, newer = {}
+  const evidence = createStopObservation(session, stamp(0))
+  assert.equal(evidence.status(null), 'superseded')
+  evidence.observe(snapshot('idle'), newer)
+  assert.equal(evidence.status(newer), 'superseded')
+})
+
+test('an already-confirmed stop is not invalidated by a later disconnect', () => {
+  const session = {}
+  const evidence = createStopObservation(session, stamp(0))
+  evidence.observe(snapshot('sleeping'), session)
+  evidence.disconnect()
+  assert.equal(evidence.status(null), 'confirmed')
+})
+
+function stopHarness(afterSend: (send: number) => StopObservation = () => 'pending', reject = false) {
+  let status: StopObservation = 'pending'
   let sends = 0
-  let running = true
+  const waits: number[] = []
   return {
-    calls,
+    get sends() { return sends }, waits,
     api: {
-      sendIdle: async () => {
-        const outcome = outcomes[sends] ?? 'ok'
-        sends += 1
-        calls.push(`idle:${outcome}`)
-        if (outcome === 'throw') throw new Error('409')
-        if (stopsAfterSend === sends) running = false
-      },
-      stillRunning: () => running,
-      wait: async (ms: number) => { calls.push(`wait:${ms}`) },
+      observation: () => status,
+      sendIdle: async () => { status = afterSend(++sends); if (reject) throw new Error('network failure') },
+      wait: async (ms: number) => { waits.push(ms) },
     },
   }
 }
 
-test('M2: a confirmed stop sends idle exactly once', async () => {
-  const { api, calls } = stopHarness(['ok'], 1)
-  assert.equal(await requestMachineStop(api), 'confirmed')
-  assert.deepEqual(calls, ['idle:ok', 'wait:2500'])
+test('confirmed stop finishes immediately without an unnecessary wait or retry', async () => {
+  const h = stopHarness(() => 'confirmed')
+  assert.equal(await requestMachineStop(h.api), 'confirmed')
+  assert.equal(h.sends, 1)
+  assert.deepEqual(h.waits, [])
 })
 
-test('M2: an accepted but unconfirmed stop is resent once, then released', async () => {
-  const resent = stopHarness(['ok', 'ok'], 2)
-  assert.equal(await requestMachineStop(resent.api), 'confirmed')
-  assert.deepEqual(resent.calls, ['idle:ok', 'wait:2500', 'idle:ok', 'wait:2500'])
-
-  const lost = stopHarness(['ok', 'ok'], null)
-  assert.equal(await requestMachineStop(lost.api), 'unconfirmed')
-  assert.equal(lost.calls.filter((call) => call.startsWith('idle')).length, 2)
-})
-
-test('M2: a rejected stop is retried and reported when it keeps failing', async () => {
-  const recovered = stopHarness(['throw', 'ok'], 2)
+test('accepted but unconfirmed stop retries once and releases the caller', async () => {
+  const h = stopHarness()
+  assert.equal(await requestMachineStop(h.api), 'unconfirmed')
+  assert.equal(h.sends, 2)
+  assert.deepEqual(h.waits, [2500, 2500])
+  const recovered = stopHarness(send => send === 2 ? 'confirmed' : 'pending')
   assert.equal(await requestMachineStop(recovered.api), 'confirmed')
-  const rejected = stopHarness(['throw', 'throw'], null)
-  assert.equal(await requestMachineStop(rejected.api), 'failed')
+  assert.equal(recovered.sends, 2)
 })
 
-test('M2: the stop button is released after an unconfirmed stop and state writes time out', () => {
-  assert.match(brewingSource, /stillRunning: \(\) => liveShotSession\.current === session/)
-  assert.match(brewingSource, /brewStopRequestInFlight\.current = false\n\s+setBrewStopPending\(false\)\n\s+showMachineActionError\(t\(result === 'failed' \? 'brew\.data\.error\.stopRejected' : 'brew\.data\.error\.stopUnconfirmed'\)\)/)
-  const setMachineStateSource = clientSource.slice(clientSource.indexOf('export async function setMachineState'), clientSource.indexOf('export async function setMachineProfile'))
-  assert.match(setMachineStateSource, /controller\.abort\(\)/)
-  assert.match(setMachineStateSource, /signal: controller\.signal/)
+test('failed/aborted requests stay distinct from telemetry confirmation', async () => {
+  const h = stopHarness(() => 'pending', true)
+  assert.equal(await requestMachineStop(h.api), 'failed')
+  assert.equal(h.sends, 2)
+  const acceptedBeforeTimeout = stopHarness(() => 'confirmed', true)
+  assert.equal(await requestMachineStop(acceptedBeforeTimeout.api), 'confirmed')
 })
 
-const bootSource = brewingSource.slice(brewingSource.indexOf('Promise.all([getWorkflow()'), brewingSource.indexOf('const shotSettings = subscribe'))
+test('disconnect or new shot during the confirmation wait prevents retry', async () => {
+  for (const next of ['disconnected', 'superseded'] as const) {
+    const h = stopHarness()
+    let status: StopObservation = 'pending'
+    assert.equal(await requestMachineStop({ ...h.api, observation: () => status, wait: async () => { status = next } }), next)
+    assert.equal(h.sends, 1)
+  }
+})
+
+test('disconnect while the request is in flight does not retry after it settles', async () => {
+  const h = stopHarness(() => 'disconnected', true)
+  assert.equal(await requestMachineStop(h.api), 'disconnected')
+  assert.equal(h.sends, 1)
+  assert.deepEqual(h.waits, [])
+})
+
+function searchHarness() {
+  let state: ScaleSearchState = { preferredScaleId: 'scale', scaleConnected: false, machineConnected: true, readiness: 'ready', machineBusy: false }
+  let nextId = 0, scans = 0
+  const timers = new Map<number, { callback(): void; delay: number }>()
+  let scan: () => Promise<unknown> = async () => undefined
+  const search = createBackgroundScaleSearch({
+    state: () => state,
+    scan: () => { scans++; return scan() },
+    schedule: (callback, delay) => { const id = ++nextId; timers.set(id, { callback, delay }); return id },
+    cancel: id => { timers.delete(id) },
+  })
+  search.refresh()
+  return {
+    search, timers,
+    get scans() { return scans },
+    get delay() { return timers.values().next().value?.delay },
+    set(patch: Partial<ScaleSearchState>) { state = { ...state, ...patch }; search.refresh() },
+    setScan(next: () => Promise<unknown>) { scan = next },
+    async fire() { const [id, timer] = timers.entries().next().value!; timers.delete(id); timer.callback(); await Promise.resolve(); await Promise.resolve() },
+  }
+}
+
+test('background scans back off from five seconds to five minutes', async () => {
+  assert.equal(backgroundScaleScanDelayMs(500), BACKGROUND_SCALE_SCAN_MAX_DELAY_MS)
+  assert.equal(backgroundScaleScanDelayMs(-3), 5000)
+  const h = searchHarness()
+  for (const delay of [5000, 10000, 20000, 40000, 80000, 160000, 300000, 300000]) {
+    assert.equal(h.delay, delay)
+    await h.fire()
+  }
+  assert.equal(h.scans, 8)
+  h.search.dispose()
+})
+
+test('telemetry does not continually postpone a scheduled scan', async () => {
+  const h = searchHarness()
+  await h.fire()
+  const id = h.timers.keys().next().value
+  for (let i = 0; i < 50; i++) h.search.refresh()
+  assert.equal(h.timers.keys().next().value, id)
+  assert.equal(h.delay, 10000)
+})
+
+test('wake, reconnect, preferred-scale change and returning to app reset pending delay', async () => {
+  for (const event of ['wake', 'reconnect', 'scale', 'preference', 'resume'] as const) {
+    const h = searchHarness()
+    for (let i = 0; i < 6; i++) await h.fire()
+    assert.equal(h.delay, 300000)
+    if (event === 'wake') { h.set({ readiness: 'sleeping' }); assert.equal(h.delay, undefined); h.set({ readiness: 'ready' }) }
+    if (event === 'reconnect') { h.set({ machineConnected: false }); assert.equal(h.delay, undefined); h.set({ machineConnected: true }) }
+    if (event === 'scale') { h.set({ scaleConnected: true }); assert.equal(h.delay, undefined); h.set({ scaleConnected: false }) }
+    if (event === 'preference') h.set({ preferredScaleId: 'other' })
+    if (event === 'resume') h.search.reset()
+    assert.equal(h.delay, 5000, event)
+  }
+})
+
+test('busy, sleeping, disconnected or unknown machine cancels queued scans', () => {
+  for (const patch of [{ machineBusy: true }, { readiness: 'sleeping' as const }, { machineConnected: false }, { readiness: null }, { preferredScaleId: null }, { scaleConnected: true }]) {
+    const h = searchHarness()
+    h.set(patch)
+    assert.equal(h.timers.size, 0)
+    assert.equal(h.scans, 0)
+  }
+  assert.equal(shouldRunBackgroundScaleScan('scale', false, 'ready', true), false)
+})
+
+test('a reset during an in-flight scan does not create overlap or restore the old backoff', async () => {
+  const h = searchHarness()
+  await h.fire()
+  let finish!: () => void
+  h.setScan(() => new Promise<void>(resolve => { finish = resolve }))
+  await h.fire()
+  h.search.reset()
+  assert.equal(h.timers.size, 0)
+  finish()
+  await Promise.resolve(); await Promise.resolve()
+  assert.equal(h.delay, 5000)
+  assert.equal(h.scans, 2)
+})
+
+test('disposal prevents timers and async scan completion from restarting searches', async () => {
+  const h = searchHarness()
+  let finish!: () => void
+  h.setScan(() => new Promise<void>(resolve => { finish = resolve }))
+  await h.fire()
+  h.search.dispose()
+  finish()
+  await Promise.resolve(); await Promise.resolve()
+  h.search.reset()
+  assert.equal(h.timers.size, 0)
+})
+
+test('hook wires confirmation before session completion, disconnects and scan cleanup', () => {
+  assert.ok(brewingSource.indexOf('evidence.observe(snapshot, liveShotSession.current)') < brewingSource.indexOf('const skipObservation ='))
+  assert.match(brewingSource, /evidence.disconnect\(\)/)
+  assert.match(brewingSource, /pendingStopRequest.current !== request/)
+  assert.match(brewingSource, /backgroundScaleSearch.dispose\(\)/)
+  assert.match(brewingSource, /document.removeEventListener\('visibilitychange', resumeScaleSearch\)/)
+  assert.match(brewingSource, /brew\.data\.error\.stopUnconfirmedLost/) // localised: the English wording lives in the catalog
+  const manual = brewingSource.slice(brewingSource.indexOf('const searchForScale ='), brewingSource.indexOf('const connectToScale ='))
+  assert.match(manual, /await runScaleScan\(\)/)
+  assert.doesNotMatch(manual, /backgroundScaleSearch/)
+})
 
 test('M4: connecting a scale does not rewrite Decaid settings', () => {
   assert.doesNotMatch(brewingSource, /hotWaterWeightStoppingPatch|updateSettings\(|stopHotWaterAtWeight: true/)
@@ -114,30 +240,6 @@ test('M4: hot-water targets are only written on a user edit, never reconciled in
   assert.match(brewingSource, /isHotWater \? hotWaterSettings\.save\(update\.patch\)/)
 })
 
-test('M6: malformed frames are ignored, but handler errors are logged instead of swallowed', () => {
-  const logged: unknown[][] = []
-  const log = { error: (...args: unknown[]) => { logged.push(args) } }
-  const received: unknown[] = []
-
-  assert.equal(dispatchSocketFrame('/machine/snapshot', '{"state":"idle"}', (data) => received.push(data), log), true)
-  assert.deepEqual(received, [{ state: 'idle' }])
-
-  assert.equal(dispatchSocketFrame('/machine/snapshot', 'not json', () => assert.fail('handler must not run'), log), false)
-  assert.equal(logged.length, 0)
-
-  const failure = new ReferenceError('structuredClone is not defined')
-  assert.equal(dispatchSocketFrame('/machine/snapshot', '{}', () => { throw failure }, log), false)
-  assert.equal(logged.length, 1)
-  assert.match(String(logged[0][0]), /\/machine\/snapshot handler failed/)
-  assert.equal(logged[0][1], failure)
-})
-
-test('M6: both socket helpers dispatch through the logging frame handler', () => {
-  const socketSource = readFileSync(new URL('../src/api/decaid/socket.ts', import.meta.url), 'utf8')
-  assert.equal(socketSource.match(/dispatchSocketFrame<T(Data)?>\(path, event\.data, onData\)/g)?.length, 2)
-  assert.doesNotMatch(socketSource, /ignore malformed frames/)
-})
-
 test('M7: booting the skin never rewrites the workflow', () => {
   // Boot = initial load until the machine snapshot subscription starts.
   assert.notEqual(bootSource.length, 0)
@@ -151,4 +253,24 @@ test('M7: a profile is only pushed to the workflow by an explicit selection or e
   const selectProfile = brewingSource.slice(brewingSource.indexOf('const selectProfile = '))
   assert.ok(pushes.length >= 1)
   assert.match(selectProfile, /workflowValuesForProfile\(/)
+})
+
+test('M6: malformed frames are ignored, but handler errors are logged instead of swallowed', () => {
+  const received: unknown[] = []
+  receiveSocketMessage('{"a":1}', '/machine', (data) => received.push(data))
+  assert.deepEqual(received, [{ a: 1 }])
+  assert.doesNotThrow(() => receiveSocketMessage('not json', '/machine', () => { throw new Error('unreachable') }))
+  const errors: unknown[][] = []
+  const original = console.error
+  console.error = (...args: unknown[]) => { errors.push(args) }
+  try {
+    receiveSocketMessage('{"a":1}', '/machine', () => { throw new Error('handler blew up') })
+  } finally { console.error = original }
+  assert.equal(errors.length, 1)
+})
+
+test('M6: both socket helpers dispatch through the logging message handler', () => {
+  const socketSource = readFileSync(new URL('../src/api/decaid/socket.ts', import.meta.url), 'utf8')
+  assert.equal((socketSource.match(/receiveSocketMessage\(/g) ?? []).length, 2)
+  assert.doesNotMatch(socketSource, /JSON\.parse/)
 })

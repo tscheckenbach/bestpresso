@@ -1,40 +1,11 @@
 import assert from 'node:assert/strict'
-import test from 'node:test'
+import test, { before } from 'node:test'
 import { areas as germanAreas, de } from '../src/i18n/de/index.ts'
 import { areas as englishAreas, en } from '../src/i18n/en/index.ts'
-import { dateFormatter, decimalSeparator, formatDecimal, formatNumber, localeFor, plural, pseudoLocalize, resolveLanguage, setActiveLanguage, t } from '../src/i18n/index.ts'
+import { dateFormatter, loadLanguage, decimalSeparator, formatDecimal, formatNumber, localeFor, plural, pseudoLocalize, resolveLanguage, setActiveLanguage, t } from '../src/i18n/index.ts'
 import { normalizeBestpressoPreferences } from '../src/features/settings/bestpressoPreferences.ts'
 
-const placeholders = (text: string) => [...text.matchAll(/\{(\w+)\}/g)].map(match => match[1]).sort()
-const texts = (entry: unknown): string[] => typeof entry === 'string' ? [entry] : Object.values(entry as Record<string, string>)
-
-test('date formatters reuse identical explicit-zone options across history rows', () => {
-  setActiveLanguage('en', ['en-US'])
-  const options: Intl.DateTimeFormatOptions = { month: 'short', day: 'numeric', timeZone: 'UTC' }
-  assert.equal(dateFormatter(options), dateFormatter({ ...options }))
-  assert.notEqual(dateFormatter(options), dateFormatter({ ...options, year: 'numeric' }))
-  assert.notEqual(dateFormatter(options), dateFormatter({ ...options, timeZone: 'Europe/Berlin' }))
-})
-
-test('cached dates follow language and regional changes', () => {
-  const options: Intl.DateTimeFormatOptions = { month: 'long', day: 'numeric', timeZone: 'UTC' }
-  const date = new Date('2026-03-18T12:00:00Z')
-  setActiveLanguage('en', ['en-US'])
-  const enUS = dateFormatter(options)
-  setActiveLanguage('de', ['de-DE'])
-  const deDE = dateFormatter(options)
-  assert.equal(deDE.format(date), new Intl.DateTimeFormat('de-DE', options).format(date))
-  assert.notEqual(deDE, enUS)
-  setActiveLanguage('en', ['en-GB'])
-  assert.equal(dateFormatter(options).format(date), new Intl.DateTimeFormat('en-GB', options).format(date))
-  assert.notEqual(dateFormatter(options), enUS)
-  setActiveLanguage('en', ['en-US'])
-})
-
-test('implicit device timezones are not cached and can follow Android timezone changes', () => {
-  const options: Intl.DateTimeFormatOptions = { month: 'long' }
-  assert.notEqual(dateFormatter(options), dateFormatter(options))
-})
+before(() => loadLanguage('de'))
 
 test('every area keeps its keys under its own prefix, so merged catalogs cannot overwrite each other', () => {
   const seen = new Set<string>()
@@ -46,31 +17,6 @@ test('every area keeps its keys under its own prefix, so merged catalogs cannot 
     }
   }
   assert.equal(seen.size, Object.keys(en).length)
-})
-
-test('German translates exactly the English keys with the same placeholders and no empty text', () => {
-  assert.deepEqual(Object.keys(de).sort(), Object.keys(en).sort())
-  for (const [area, catalog] of Object.entries(germanAreas)) assert.deepEqual(Object.keys(catalog).sort(), Object.keys(englishAreas[area as keyof typeof englishAreas]).sort(), area)
-  for (const key of Object.keys(en) as (keyof typeof en)[]) {
-    const source = en[key] as unknown
-    const target = de[key] as unknown
-    assert.equal(typeof target, typeof source, key)
-    const sourceTexts = texts(source)
-    const targetTexts = texts(target)
-    for (const text of targetTexts) assert.ok(text.trim().length > 0, `${key} is empty`)
-    assert.deepEqual([...new Set(targetTexts.flatMap(placeholders))].sort(), [...new Set(sourceTexts.flatMap(placeholders))].sort(), `${key} placeholders`)
-  }
-})
-
-test('BCC visible text is complete in German and English', () => {
-  const englishKeys = Object.keys(en).filter((key) => key.startsWith('brew.bcc.')).sort()
-  const germanKeys = Object.keys(de).filter((key) => key.startsWith('brew.bcc.')).sort()
-  assert.ok(englishKeys.length >= 25)
-  assert.deepEqual(germanKeys, englishKeys)
-  for (const key of englishKeys) {
-    assert.ok(String(en[key as keyof typeof en]).trim(), key)
-    assert.ok(String(de[key as keyof typeof de]).trim(), key)
-  }
 })
 
 test('auto follows the first supported device language and falls back to English', () => {
@@ -143,4 +89,61 @@ test('insight period labels keep the English order and use German day-month orde
   setActiveLanguage('de', ['de-DE'])
   assert.deepEqual(insightPeriods(...windows), ['12.–18. Sept.', '5.–11. Sept.'])
   setActiveLanguage('en', ['en-US'])
+})
+
+const placeholders = (text: string) => [...text.matchAll(/\{(\w+)\}/g)].map(match => match[1]).sort()
+const texts = (entry: unknown): string[] => typeof entry === 'string' ? [entry] : Object.values(entry as Record<string, string>)
+
+test('date formatters reuse identical explicit-zone options across history rows', () => {
+  setActiveLanguage('en', ['en-US'])
+  const options: Intl.DateTimeFormatOptions = { month: 'short', day: 'numeric', timeZone: 'UTC' }
+  assert.equal(dateFormatter(options), dateFormatter({ ...options }))
+  assert.notEqual(dateFormatter(options), dateFormatter({ ...options, year: 'numeric' }))
+  assert.notEqual(dateFormatter(options), dateFormatter({ ...options, timeZone: 'Europe/Berlin' }))
+})
+
+test('cached dates follow language and regional changes', () => {
+  const options: Intl.DateTimeFormatOptions = { month: 'long', day: 'numeric', timeZone: 'UTC' }
+  const date = new Date('2026-03-18T12:00:00Z')
+  setActiveLanguage('en', ['en-US'])
+  const enUS = dateFormatter(options)
+  setActiveLanguage('de', ['de-DE'])
+  const deDE = dateFormatter(options)
+  assert.equal(deDE.format(date), new Intl.DateTimeFormat('de-DE', options).format(date))
+  assert.notEqual(deDE, enUS)
+  setActiveLanguage('en', ['en-GB'])
+  assert.equal(dateFormatter(options).format(date), new Intl.DateTimeFormat('en-GB', options).format(date))
+  assert.notEqual(dateFormatter(options), enUS)
+  setActiveLanguage('en', ['en-US'])
+})
+
+test('implicit device timezones are not cached and can follow Android timezone changes', () => {
+  const options: Intl.DateTimeFormatOptions = { month: 'long' }
+  assert.notEqual(dateFormatter(options), dateFormatter(options))
+})
+
+// Tablet fork: the German catalog is shipped complete, so the merged catalog and every area stay in step.
+test('German translates exactly the English keys with the same placeholders and no empty text', () => {
+  assert.deepEqual(Object.keys(de).sort(), Object.keys(en).sort())
+  for (const [area, catalog] of Object.entries(germanAreas)) assert.deepEqual(Object.keys(catalog).sort(), Object.keys(englishAreas[area as keyof typeof englishAreas]).sort(), area)
+  for (const key of Object.keys(en) as (keyof typeof en)[]) {
+    const source = en[key] as unknown
+    const target = de[key] as unknown
+    assert.equal(typeof target, typeof source, key)
+    const sourceTexts = texts(source)
+    const targetTexts = texts(target)
+    for (const text of targetTexts) assert.ok(text.trim().length > 0, `${key} is empty`)
+    assert.deepEqual([...new Set(targetTexts.flatMap(placeholders))].sort(), [...new Set(sourceTexts.flatMap(placeholders))].sort(), `${key} placeholders`)
+  }
+})
+
+test('BCC visible text is complete in German and English', () => {
+  const englishKeys = Object.keys(en).filter((key) => key.startsWith('brew.bcc.')).sort()
+  const germanKeys = Object.keys(de).filter((key) => key.startsWith('brew.bcc.')).sort()
+  assert.ok(englishKeys.length >= 25)
+  assert.deepEqual(germanKeys, englishKeys)
+  for (const key of englishKeys) {
+    assert.ok(String(en[key as keyof typeof en]).trim(), key)
+    assert.ok(String(de[key as keyof typeof de]).trim(), key)
+  }
 })

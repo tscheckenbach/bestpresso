@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { DEFAULT_GRINDER_OFFSET, normalizeGrinderOffset } from '../../domain/grinder.ts'
 import type { TemperatureUnit } from '../../domain/temperature'
-import { resolveLanguage, setActiveLanguage, type LanguagePreference } from '../../i18n/index.ts'
+import { isLanguage, resolveLanguage, setActiveLanguage, type LanguagePreference } from '../../i18n/index.ts'
 import type { ChartMode } from '../brew/brewingControlChart.ts'
 import type { ClockFormat } from '../sleep/deviceTime'
 import { DEFAULT_SCREENSAVER_BRIGHTNESS, LEGACY_SCREENSAVER_BRIGHTNESS } from './displayBrightnessDefaults.ts'
@@ -11,6 +11,7 @@ export type ChartLineWeight = 'fine' | 'standard' | 'bold'
 export interface BestpressoPreferences {
   theme: 'dark' | 'light'
   completionSoundEnabled: boolean
+  animationsEnabled: boolean
   waterWarningLevelMl: number
   waterCriticalLevelMl: number
   chartLineWeight: ChartLineWeight
@@ -29,6 +30,8 @@ const preferenceEvent = 'bestpresso:preferences-changed'
 export const DEFAULT_BESTPRESSO_PREFERENCES: BestpressoPreferences = {
   theme: 'dark',
   completionSoundEnabled: true,
+  // Tablet fork: the WebView 91 device runs without the home animations (measured in de.7-de.13).
+  animationsEnabled: false,
   waterWarningLevelMl: 426,
   waterCriticalLevelMl: 300,
   chartLineWeight: 'fine',
@@ -57,6 +60,7 @@ export function normalizeBestpressoPreferences(value: unknown): BestpressoPrefer
     // Light is opt-in: neither device appearance nor old/missing settings enable it.
     theme: candidate.theme === 'light' ? 'light' : 'dark',
     completionSoundEnabled: candidate.completionSoundEnabled !== false,
+    animationsEnabled: candidate.animationsEnabled === true,
     screensaverBrightness: typeof candidate.screensaverBrightness === 'number' && Number.isFinite(candidate.screensaverBrightness)
       ? Math.round(Math.max(0, Math.min(100, candidate.screensaverBrightness)))
       : DEFAULT_BESTPRESSO_PREFERENCES.screensaverBrightness,
@@ -65,9 +69,19 @@ export function normalizeBestpressoPreferences(value: unknown): BestpressoPrefer
     chartLineWeight,
     temperatureUnit,
     clockFormat: candidate.clockFormat === '12h' || candidate.clockFormat === '24h' ? candidate.clockFormat : 'device',
-    language: candidate.language === 'en' || candidate.language === 'de' ? candidate.language : 'auto',
+    language: isLanguage(candidate.language) ? candidate.language : 'auto',
     brewingChartMode: candidate.brewingChartMode === 'pro' ? 'pro' : 'simple',
     grinderOffset: normalizeGrinderOffset(candidate.grinderOffset),
+  }
+}
+
+export function readBestpressoPreferences() {
+  if (typeof window === 'undefined') return DEFAULT_BESTPRESSO_PREFERENCES
+  try {
+    const stored = window.localStorage.getItem(BESTPRESSO_PREFERENCES_KEY)
+    return normalizeBestpressoPreferences(stored ? JSON.parse(stored) : undefined)
+  } catch {
+    return DEFAULT_BESTPRESSO_PREFERENCES
   }
 }
 
@@ -89,21 +103,12 @@ export function migrateLegacyScreensaverBrightness(source?: Pick<Storage, 'getIt
   }
 }
 
-export function readBestpressoPreferences() {
-  if (typeof window === 'undefined') return DEFAULT_BESTPRESSO_PREFERENCES
-  try {
-    const stored = window.localStorage.getItem(BESTPRESSO_PREFERENCES_KEY)
-    return normalizeBestpressoPreferences(stored ? JSON.parse(stored) : undefined)
-  } catch {
-    return DEFAULT_BESTPRESSO_PREFERENCES
-  }
-}
-
 export function applyBestpressoPreferences(preferences = readBestpressoPreferences()) {
   setActiveLanguage(resolveLanguage(preferences.language))
   if (typeof document !== 'undefined') {
     document.documentElement.dataset.chartLineWeight = preferences.chartLineWeight
     document.documentElement.dataset.theme = preferences.theme
+    document.documentElement.dataset.animations = preferences.animationsEnabled ? 'on' : 'off'
     document.querySelector('meta[name="theme-color"]')?.setAttribute('content', preferences.theme === 'light' ? '#f4f5ef' : '#171717')
   }
   return preferences

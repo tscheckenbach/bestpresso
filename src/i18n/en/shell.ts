@@ -145,6 +145,8 @@ export const shellEn = {
   'shell.cleaning.title': 'Cleaning',
   'shell.cleaning.tapHint': 'Tap %ICON% on your machine to start.',
   'shell.cleaning.selectProfile': 'Select a cleaning profile.',
+  'shell.cleaning.loading': 'Loading cleaning profile…',
+  'shell.cleaning.loadError': 'Could not load. Select a profile to retry.',
   'shell.cleaning.close': 'Close',
   'shell.cleaning.empty': 'No cleaning sequences are available yet.',
 

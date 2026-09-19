@@ -196,6 +196,8 @@ export const settingsEn = {
   'settings.experience.playSound': 'Play sound on shot complete',
   'settings.experience.appearance.eyebrow': 'Appearance',
   'settings.experience.appearance.title': 'Display',
+  'settings.experience.animations': 'Animations',
+  'settings.experience.animationsHint': 'Status orbit, favorite card effects and smooth steam gauge. Turn off to reduce device workload.',
   'settings.experience.bestpressoTheme': 'Bestpresso theme',
   'settings.experience.bestpressoThemeHint': 'Light mode is in beta. Dark is the default.',
   'settings.theme.dark': 'Dark',

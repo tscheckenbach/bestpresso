@@ -1,5 +1,5 @@
 import { getDecaidEndpoints } from './config'
-import { dispatchSocketFrame } from './socketFrame'
+import { receiveSocketMessage } from './socketMessage'
 
 export interface SocketSubscription {
   close(): void
@@ -24,7 +24,7 @@ export function subscribe<T>(path: string, onData: (data: T) => void, onConnecti
     }
     socket.addEventListener('open', () => onConnection(true))
     socket.addEventListener('message', (event) => {
-      dispatchSocketFrame<T>(path, event.data, onData)
+      receiveSocketMessage(event.data, path, onData)
     })
     socket.addEventListener('close', () => {
       onConnection(false)
@@ -66,7 +66,7 @@ export function subscribeWithCommands<TData, TCommand>(
       onOpen?.(send)
     })
     socket.addEventListener('message', (event) => {
-      dispatchSocketFrame<TData>(path, event.data, onData)
+      receiveSocketMessage(event.data, path, onData)
     })
     socket.addEventListener('close', () => {
       onConnection(false)

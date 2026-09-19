@@ -3,13 +3,15 @@
 // button for demo/cleaning/active pulls, nothing written after the window closed mid-measurement).
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import test from 'node:test'
+import test, { before } from 'node:test'
 import type { ShotRecord } from '../src/api/decaid/types.ts'
-import { setActiveLanguage } from '../src/i18n/index.ts'
+import { loadLanguage, setActiveLanguage } from '../src/i18n/index.ts'
 import {
   buildLiveTdsUpdate, LiveTdsError, liveTdsExtractionYield, liveTdsMeasureError, liveTdsResultText, measureLiveTds, saveLiveTds,
 } from '../src/features/brew/liveTds.ts'
 import { SensorNotFoundError } from '../src/features/newCoffee/newCoffeeOrchestrator.ts'
+
+before(() => loadLanguage('de'))
 
 const baseShot = (): ShotRecord => ({
   id: 'shot-1',

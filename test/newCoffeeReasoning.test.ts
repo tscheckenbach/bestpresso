@@ -1,10 +1,12 @@
 // Device test finding 3: the start-value terms showed raw ticks ("Referenz (Go Nuts): +60,00", "Agtron:
 // -2,00") and the correction reasoning line was just a bare sentence with no numbers behind it.
 import assert from 'node:assert/strict'
-import test from 'node:test'
+import test, { before } from 'node:test'
 import { SEED_TRIAGE_FACTORS, correctionStep, startEstimate } from '../src/domain/newCoffeeFormula.ts'
 import { correctionReasoningText, formatStartTermValue, signedTicksText } from '../src/features/newCoffee/newCoffeeReasoning.ts'
-import { setActiveLanguage } from '../src/i18n/index.ts'
+import { loadLanguage, setActiveLanguage } from '../src/i18n/index.ts'
+
+before(() => loadLanguage('de'))
 
 test('signed ticks are pluralized and keep at most one decimal', () => {
   assert.equal(signedTicksText(-2), '-2 ticks')

@@ -1,9 +1,12 @@
 {
   "name": "bestpresso",
   "private": true,
-  "version": "0.1.30",
+  "version": "0.1.30-patch004",
   "type": "module",
   "scripts": {
+    "i18n:check": "node --experimental-strip-types scripts/i18n.ts check && node --experimental-strip-types scripts/i18n-audit.ts",
+    "i18n:report": "node --experimental-strip-types scripts/i18n.ts report",
+    "i18n:review": "node --experimental-strip-types scripts/i18n.ts review",
     "dev": "vite",
     "build": "tsc -b && vite build",
     "lint": "oxlint",

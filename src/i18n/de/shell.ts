@@ -147,6 +147,8 @@ export const shellDe = {
   'shell.cleaning.title': 'Reinigung',
   'shell.cleaning.tapHint': 'Tippe an deiner Maschine auf %ICON%, um zu starten.',
   'shell.cleaning.selectProfile': 'Wähle ein Reinigungsprofil aus.',
+  'shell.cleaning.loading': 'Reinigungsprofil wird geladen …',
+  'shell.cleaning.loadError': 'Konnte nicht geladen werden. Wähle ein Profil, um es erneut zu versuchen.',
   'shell.cleaning.close': 'Schließen',
   'shell.cleaning.empty': 'Es sind noch keine Reinigungssequenzen verfügbar.',
 
