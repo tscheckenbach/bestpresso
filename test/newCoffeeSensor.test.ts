@@ -26,6 +26,15 @@ test('the sensor id is read from the top-level "id" that Decaid actually sends',
   assert.equal(sensorId({ info: { name: 'DiFluid R2' } }), undefined)
 })
 
+// Real Decaid 0.8.6 execute answer (device 19.09.2026): `result: { reading: { timestamp, tds, temperature, ... } }`,
+// per the command's resultsSchema `{ reading: object }`. The value is one level down.
+test('TDS is found inside the nested "reading" object Decaid actually returns', () => {
+  const result = { reading: { timestamp: '2026-09-19T10:21:18.785356', tds: 10.47, temperature: 21.5, temperatureC: 21.5, refractiveIndex: 1.35163 } }
+  assert.equal(parseTdsMeasurement(result), 10.47)
+  assert.equal(parseTdsMeasurement({ reading: { temperature: 21.5 } }), undefined)
+  assert.equal(parseTdsMeasurement({ reading: 'n/a' }), undefined)
+})
+
 test('TDS is read from the first numeric result field whose key mentions "tds"', () => {
   assert.equal(parseTdsMeasurement({ tds: 9.2, temperature: 22 }), 9.2)
   assert.equal(parseTdsMeasurement({ TDS: 8.7 }), 8.7)
