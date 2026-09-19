@@ -14,6 +14,18 @@ test('the R2 is found by vendor, name or id containing "DiFluid" or "R2", case-i
   assert.equal(findR2Sensor([]), undefined)
 })
 
+// Real Decaid 0.8.6 shape (device log 19.09.2026): the id is a top-level field, `info` carries only
+// name/vendor/data/commands. Reading the id from `info.id` made every live measurement fail with
+// "R2 nicht gefunden" although the sensor was listed.
+test('the sensor id is read from the top-level "id" that Decaid actually sends', () => {
+  const r2: SensorListEntry = { id: 'F4:12:00:00:00:01', info: { name: 'DiFluid R2', vendor: 'DiFluid', data: [], commands: [{ id: 'measure' }] } }
+  assert.equal(findR2Sensor([r2]), r2)
+  assert.equal(sensorId(r2), 'F4:12:00:00:00:01')
+  // The older fixture shape (id inside info) keeps working.
+  assert.equal(sensorId({ info: { id: 'sensor:difluid:1' } }), 'sensor:difluid:1')
+  assert.equal(sensorId({ info: { name: 'DiFluid R2' } }), undefined)
+})
+
 test('TDS is read from the first numeric result field whose key mentions "tds"', () => {
   assert.equal(parseTdsMeasurement({ tds: 9.2, temperature: 22 }), 9.2)
   assert.equal(parseTdsMeasurement({ TDS: 8.7 }), 8.7)

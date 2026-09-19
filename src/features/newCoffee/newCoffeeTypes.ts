@@ -47,6 +47,8 @@ export interface Grinder {
 }
 
 export interface SensorListEntry {
+  /** Decaid 0.8.6: the sensor id (BLE address) lives here, not in `info`. */
+  id?: string
   name?: string
   info?: {
     id?: string

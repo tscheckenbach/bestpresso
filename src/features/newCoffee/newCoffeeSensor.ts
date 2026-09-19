@@ -8,7 +8,9 @@ export function findR2Sensor(sensors: readonly SensorListEntry[]): SensorListEnt
   return sensors.find((sensor) => looksLikeR2(sensor.name) || looksLikeR2(sensor.info?.name) || looksLikeR2(sensor.info?.vendor) || looksLikeR2(sensor.info?.id))
 }
 
-export const sensorId = (sensor: SensorListEntry) => sensor.info?.id
+// Decaid 0.8.6 sends the id at the top level (`{ id, info: { name, vendor, data, commands } }`);
+// `info.id` is kept as a fallback for older fixtures/servers.
+export const sensorId = (sensor: SensorListEntry) => sensor.id ?? sensor.info?.id
 
 /**
  * Best-effort TDS extraction from `POST /sensors/{id}/execute`'s `result` object: the OpenAPI schema
