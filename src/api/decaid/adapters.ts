@@ -1,4 +1,5 @@
 import type { BrewProfile, BrewingScreenModel, PreviousShot } from '../../domain/brewing.ts'
+import { storedTdsResult } from '../../domain/storedTds.ts'
 import { reconcileStageReasons } from '../../features/brew/stageMoveOn.ts'
 import { sourceForRecord } from '../../features/profiles/profileLibraryModel.ts'
 import { isSteamHeatingEnabled } from '../../features/machine/steamHeating.ts'
@@ -216,6 +217,7 @@ export function shotToDomain(shot: ShotRecord): PreviousShot {
     }]
   }) : []
   const shotProfileTitle = shot.workflow?.profile?.title || shot.workflow?.name || t('shell.profile.previousPull')
+  const tdsResult = storedTdsResult(shot, lastWeight)
   return reconcileStageReasons({
     profileSteps: shot.workflow?.profile?.steps,
     telemetryStartedAt: Number.isFinite(startedAt) ? startedAt : undefined,
@@ -227,6 +229,8 @@ export function shotToDomain(shot: ShotRecord): PreviousShot {
     totalYield: numberString(shot.annotations?.actualYield ?? lastWeight, '—'),
     totalTime: numberString(duration, '—'),
     targetYield: profileTargetYield(shot.workflow?.profile),
+    tdsPercent: tdsResult?.tds,
+    eyPercent: tdsResult?.ey,
     points,
   })
 }

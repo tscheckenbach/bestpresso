@@ -52,7 +52,7 @@ export function InsightsScreen({ data, route, navigate, onClose }: { data: ShotI
     if (!shotId) { if (scroll.current) scroll.current.scrollTop = savedScroll.current; return }
     let alive = true
     if (!cacheAvailable) return
-    repository.detail(shotId).then(shot => { if (alive) setDetail({ id: shotId, shot, error: null }) }).catch(() => {
+    repository.detail(shotId, true).then(shot => { if (alive) setDetail({ id: shotId, shot, error: null }) }).catch(() => {
       if (alive) setDetail({ id: shotId, shot: null, error: t('insights.detail.loadError') })
     })
     return () => { alive = false }
@@ -80,7 +80,7 @@ export function InsightsScreen({ data, route, navigate, onClose }: { data: ShotI
   </div>
   if (shotId) {
     const selected = detail?.id === shotId ? detail : null
-    return <div className="ins-theme ins-app ins-detail">{selected?.shot ? <><PreviousShotScreen key={shotId} layout="detail" shots={[selected.shot]} initialShot={selected.shot} status="loaded" onSelectShot={id => repository.detail(id)} onDismiss={() => patch({ shotId: null, section: 'history' }, true)}/>{data.status === 'offline' && <span className="ins-detail-banner">{t('insights.detail.offlineBanner')}</span>}</> : <div className="ins-detail-state"><h1>{records.find(r => r.id === shotId)?.profile ?? t('insights.detail.fallbackTitle')}</h1><p role="status">{selected?.error ?? (data.status === 'offline' && !cache ? t('insights.detail.connectToLoad') : t('insights.detail.loadingShot'))}</p>{selected?.error && <button onClick={() => { setDetail(null); setRetry(v => v + 1) }}>{t('insights.common.retry')}</button>}<button onClick={() => patch({ shotId: null, section: 'history' }, true)}>{t('insights.common.close')}</button></div>}</div>
+    return <div className="ins-theme ins-app ins-detail">{selected?.shot ? <><PreviousShotScreen key={shotId} layout="detail" shots={[selected.shot]} initialShot={selected.shot} status="loaded" onSelectShot={id => repository.detail(id)} onTdsSaved={(id, result) => repository.updateTdsResult(id, result)} onDismiss={() => patch({ shotId: null, section: 'history' }, true)}/>{data.status === 'offline' && <span className="ins-detail-banner">{t('insights.detail.offlineBanner')}</span>}</> : <div className="ins-detail-state"><h1>{records.find(r => r.id === shotId)?.profile ?? t('insights.detail.fallbackTitle')}</h1><p role="status">{selected?.error ?? (data.status === 'offline' && !cache ? t('insights.detail.connectToLoad') : t('insights.detail.loadingShot'))}</p>{selected?.error && <button onClick={() => { setDetail(null); setRetry(v => v + 1) }}>{t('insights.common.retry')}</button>}<button onClick={() => patch({ shotId: null, section: 'history' }, true)}>{t('insights.common.close')}</button></div>}</div>
   }
   const top = summary.profileCounts[0]
   const oldTop = top && before.profileCounts.find(p => p.key === top.key)

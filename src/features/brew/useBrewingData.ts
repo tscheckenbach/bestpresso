@@ -453,9 +453,10 @@ export function useBrewingData() {
 
     // Hands the persisted shot id to the live window ("TDS messen") - only while that window still shows
     // THIS session's pull, so a newer pull can never be given an older shot's id or vice versa.
-    const settleLiveShotId = (session: LiveShotSession, shotId: string | undefined) => {
+    const settleLiveShot = (session: LiveShotSession, shot: ShotRecord | undefined) => {
+      const result = shot ? rawShotToDomain(shot) : undefined
       setLiveBrew((current) => current.startedAt === session.startedAt && !current.active
-        ? { ...current, shotId, shotIdPending: false }
+        ? { ...current, shotId: shot?.id, shotIdPending: false, tdsPercent: result?.tdsPercent, eyPercent: result?.eyPercent }
         : current)
     }
 
@@ -485,9 +486,9 @@ export function useBrewingData() {
             setModel((current) => ({ ...current, previousShot: domainShot }))
             setShotHistory((current) => [domainShot, ...current.filter((candidate) => candidate.id !== domainShot.id && candidate.id !== `live:${session.startedAt}`)])
             setPreviousShotStatus('loaded')
-            settleLiveShotId(session, shot.id)
+            settleLiveShot(session, shot)
           } else if (attempt < 2) schedulePersistedShotRefresh(session, attempt + 1)
-          else settleLiveShotId(session, undefined)
+          else settleLiveShot(session, undefined)
         }).catch(() => {
           if (disposed) return
           if (attempt < 2) schedulePersistedShotRefresh(session, attempt + 1)

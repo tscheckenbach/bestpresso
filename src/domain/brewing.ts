@@ -111,6 +111,8 @@ export interface PreviousShot {
   totalYield: string
   totalTime: string
   targetYield?: number
+  tdsPercent?: number
+  eyPercent?: number
   points?: LiveShotPoint[]
 }
 
@@ -155,6 +157,8 @@ export interface LiveBrewState {
   kind?: 'espresso' | 'cleaning'
   profileName?: string
   targetYield?: number
+  tdsPercent?: number
+  eyPercent?: number
   scaleWeight?: number
   elapsedMs: number
   points: LiveShotPoint[]

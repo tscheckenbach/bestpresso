@@ -72,7 +72,7 @@ export function LiveBrewingScreen({ model, liveBrew, stopPending, skipPending, a
             ? <button className="live-pull-action live-pull-action--stop" type="button" disabled={stopPending} onClick={onStop}>{stopPending ? t('brew.liveScreen.stopping') : t('brew.liveScreen.stop')}</button>
             : <>
               {showTds && (liveBrew.shotId
-                ? <LiveTdsAction key={liveBrew.shotId} shotId={liveBrew.shotId} fallbackYield={weight} />
+                ? <LiveTdsAction key={liveBrew.shotId} shotId={liveBrew.shotId} fallbackYield={weight} initialResult={liveBrew.tdsPercent === undefined ? undefined : { tds: liveBrew.tdsPercent, ey: liveBrew.eyPercent }} />
                 : <button className="live-pull-action live-pull-action--tds" type="button" disabled aria-label={t('brew.liveTds.ariaLabel')}>{t('brew.liveTds.waitingForShot')}</button>)}
               <button className="live-pull-action live-pull-action--close" type="button" onClick={onDismiss} aria-label={t('brew.liveScreen.closeAriaLabel')}>{t('brew.liveScreen.close')}</button>
             </>}

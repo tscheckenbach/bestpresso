@@ -5,27 +5,21 @@
 // plugin reads: `extras.kaffee.tdsGeraet`/`tdsAm`) back onto exactly that shot - none of the wizard's own
 // fields (rolle, vorhersage, geschmack, ...).
 import type { ShotAnnotations, ShotRecord } from '../../api/decaid/types.ts'
-import { extractionYield } from '../../domain/newCoffeeFormula.ts'
+import { storedTdsBeverageWeight, storedTdsDose, storedTdsExtractionYield } from '../../domain/storedTds.ts'
 import { activeLanguage, t } from '../../i18n/index.ts'
 import { getShotById, NewCoffeeApiError, updateShot } from '../newCoffee/newCoffeeApi.ts'
 import { measureTds, SensorNotFoundError } from '../newCoffee/newCoffeeOrchestrator.ts'
 import { formatExtractionYield, formatTds, type SupportedLocale } from './brewingControlChart.ts'
 
-const positive = (value: unknown) => typeof value === 'number' && Number.isFinite(value) && value > 0 ? value : undefined
-
 /** Dose: what was actually weighed in, else the workflow target the shot ran with. */
-export const liveTdsDose = (shot: Pick<ShotRecord, 'annotations' | 'workflow'>) =>
-  positive(shot.annotations?.actualDoseWeight) ?? positive(shot.workflow?.context?.targetDoseWeight)
+export const liveTdsDose = storedTdsDose
 
 /** Beverage weight: Decaid's stored yield, else the final weight the live screen showed for this pull. */
-export const liveTdsBeverageWeight = (shot: Pick<ShotRecord, 'annotations'>, fallbackYield: number | undefined) =>
-  positive(shot.annotations?.actualYield) ?? positive(fallbackYield)
+export const liveTdsBeverageWeight = storedTdsBeverageWeight
 
 /** EY in % for the shot, or undefined when dose or beverage weight is unknown (TDS is still stored). */
 export function liveTdsExtractionYield(shot: Pick<ShotRecord, 'annotations' | 'workflow'>, tds: number, fallbackYield?: number) {
-  const dose = liveTdsDose(shot)
-  const beverage = liveTdsBeverageWeight(shot, fallbackYield)
-  return dose !== undefined && beverage !== undefined ? extractionYield(tds, beverage, dose) : undefined
+  return storedTdsExtractionYield(shot, tds, fallbackYield)
 }
 
 /**

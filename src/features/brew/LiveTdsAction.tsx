@@ -12,10 +12,13 @@ type LiveTdsPhase =
   | { kind: 'error'; code: LiveTdsErrorCode; detail?: string; tds?: number }
 
 interface LiveTdsActionProps {
-  /** Decaid id of the pull that just ended - never an older shot (see `useBrewingData`'s session match). */
+  /** Decaid id of the finished pull currently shown, either live completion or saved-shot detail. */
   shotId: string
   /** Final weight the live screen showed, used for EY only when Decaid stored no yield. */
   fallbackYield?: number
+  /** A result already persisted on this shot is visible immediately and can be overwritten. */
+  initialResult?: { tds: number; ey?: number }
+  onSaved?: (result: { tds: number; ey?: number }) => void
 }
 
 const errorText = (code: LiveTdsErrorCode, detail?: string) => {
@@ -34,8 +37,8 @@ const errorText = (code: LiveTdsErrorCode, detail?: string) => {
  * abandons the measurement: nothing is written and no state is set after unmount. A save that has already
  * been sent is allowed to finish (it targets the right shot either way).
  */
-export function LiveTdsAction({ shotId, fallbackYield }: LiveTdsActionProps) {
-  const [phase, setPhase] = useState<LiveTdsPhase>({ kind: 'idle' })
+export function LiveTdsAction({ shotId, fallbackYield, initialResult, onSaved }: LiveTdsActionProps) {
+  const [phase, setPhase] = useState<LiveTdsPhase>(() => initialResult ? { kind: 'done', ...initialResult } : { kind: 'idle' })
   const { preferences, updatePreferences } = useBestpressoPreferences()
   const mounted = useRef(true)
   useEffect(() => {
@@ -47,7 +50,10 @@ export function LiveTdsAction({ shotId, fallbackYield }: LiveTdsActionProps) {
     setPhase({ kind: 'saving', tds })
     try {
       const result = await saveLiveTds(shotId, tds, fallbackYield)
-      if (mounted.current) setPhase({ kind: 'done', tds: result.tds, ey: result.ey })
+      if (mounted.current) {
+        setPhase({ kind: 'done', tds: result.tds, ey: result.ey })
+        onSaved?.(result)
+      }
     } catch (error) {
       const failure = error instanceof LiveTdsError ? error : new LiveTdsError('saveFailed')
       if (mounted.current) setPhase({ kind: 'error', code: failure.code, detail: failure.detail, tds })

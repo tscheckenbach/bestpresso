@@ -164,9 +164,10 @@ test('the TDS button sits next to Close only for a finished, persisted espresso 
   assert.match(screen, /live-pull-action--tds[\s\S]*live-pull-action--close/)
 })
 
-test('the shot id reaches the window only for the session it belongs to', () => {
-  assert.match(brewingData, /const settleLiveShotId = \(session: LiveShotSession, shotId: string \| undefined\) => \{\s*setLiveBrew\(\(current\) => current\.startedAt === session\.startedAt && !current\.active/)
-  assert.match(brewingData, /settleLiveShotId\(session, shot\.id\)/)
+test('the shot id and stored TDS reach the window only for the session they belong to', () => {
+  assert.match(brewingData, /const settleLiveShot = \(session: LiveShotSession, shot: ShotRecord \| undefined\) => \{[\s\S]*setLiveBrew\(\(current\) => current\.startedAt === session\.startedAt && !current\.active/)
+  assert.match(brewingData, /tdsPercent: result\?\.tdsPercent, eyPercent: result\?\.eyPercent/)
+  assert.match(brewingData, /settleLiveShot\(session, shot\)/)
   // The demo pull builds its finished state without any shot id and never runs the persisted-shot lookup.
   const demoFinish = brewingData.slice(brewingData.indexOf('const finishDemoBrew'), brewingData.indexOf('const startDemoBrew'))
   assert.ok(demoFinish.length > 0)
