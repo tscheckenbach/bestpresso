@@ -62,8 +62,14 @@ export const createGrinder = (payload: Partial<Grinder>) => sendJson<Grinder>('/
 // -- Sensors / device scan (step 5) --------------------------------------------------------------
 
 export const listSensors = () => getJson<SensorListEntry[]>('/sensors')
+/**
+ * Decaid sensor ids are BLE addresses (`F4:12:…`). Decaid 0.8.6 does NOT percent-decode the path segment:
+ * `/sensors/F4%3A12…/execute` answers 404 "Sensor not found: F4%3A12…" while `/sensors/F4:12…/execute`
+ * works (device test 19.09.2026). ':' is a legal pchar (RFC 3986 §3.3), so keep it literal.
+ */
+export const sensorPathSegment = (sensorId: string) => encodeURIComponent(sensorId).replace(/%3A/gi, ':')
 export const executeSensorCommand = (sensorId: string, commandId: string, params: Record<string, unknown>) =>
-  sendJson<SensorExecuteResult>(`/sensors/${encodeURIComponent(sensorId)}/execute`, 'POST', { commandId, params })
+  sendJson<SensorExecuteResult>(`/sensors/${sensorPathSegment(sensorId)}/execute`, 'POST', { commandId, params })
 export async function scanForDevices() {
   const response = await fetch(`${resolveApiBase()}/devices/scan`)
   if (!response.ok) throw await apiError(response, `Decaid device scan returned ${response.status}`)

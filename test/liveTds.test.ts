@@ -115,7 +115,7 @@ test('measure then save writes exactly the finished shot, nothing else', async (
     return saveLiveTds('shot-1', tds, 30, () => new Date('2026-09-18T19:00:00Z'))
   })
   assert.deepEqual(result, { tds: 9.5, ey: 19 })
-  assert.deepEqual(fixture.calls.map((c) => `${c.method} ${c.path}`), ['GET /sensors', 'POST /sensors/sensor%3Ar2/execute', 'GET /shots/shot-1', 'PUT /shots/shot-1'])
+  assert.deepEqual(fixture.calls.map((c) => `${c.method} ${c.path}`), ['GET /sensors', 'POST /sensors/sensor:r2/execute', 'GET /shots/shot-1', 'PUT /shots/shot-1'])
   const stored = fixture.shots.get('shot-1')!.annotations!
   assert.equal(stored.drinkTds, 9.5)
   assert.equal(stored.drinkEy, 19)

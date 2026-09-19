@@ -207,7 +207,7 @@ test('a missing R2 triggers exactly one device scan and one retry; a second miss
   fixture.sensorExecuteQueue.push(() => ({ status: 200, body: { result: { tds: 7.9 } } }))
   const secondTds = await measureTds()
   assert.equal(secondTds, 7.9)
-  assert.deepEqual(fixture.calls.map((c) => `${c.method} ${c.path}`), ['GET /sensors', 'POST /sensors/sensor%3Adifluid%3A1/execute', 'GET /devices/scan', 'GET /sensors', 'POST /sensors/sensor%3Adifluid%3A1/execute'])
+  assert.deepEqual(fixture.calls.map((c) => `${c.method} ${c.path}`), ['GET /sensors', 'POST /sensors/sensor:difluid:1/execute', 'GET /devices/scan', 'GET /sensors', 'POST /sensors/sensor:difluid:1/execute'])
 })
 
 test('saveNewProfile detects Decaid\'s content-hash dedup (device test finding 1): an existing id/title back means nothing new was created', async (t) => {

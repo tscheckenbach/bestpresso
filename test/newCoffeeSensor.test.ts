@@ -2,6 +2,15 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { findR2Sensor, parseTdsMeasurement, sensorId } from '../src/features/newCoffee/newCoffeeSensor.ts'
 import type { SensorListEntry } from '../src/features/newCoffee/newCoffeeTypes.ts'
+import { sensorPathSegment } from '../src/features/newCoffee/newCoffeeApi.ts'
+
+// Decaid 0.8.6 does not percent-decode the sensor path segment: an encoded BLE address
+// (`F4%3A12…`) answers 404 "Sensor not found", the literal one (`F4:12…`) works (device 19.09.2026).
+test('the sensor id keeps its colons in the execute path, everything else is still encoded', () => {
+  assert.equal(sensorPathSegment('F4:12:FA:CE:6A:96'), 'F4:12:FA:CE:6A:96')
+  assert.equal(sensorPathSegment('sensor:r2'), 'sensor:r2')
+  assert.equal(sensorPathSegment('a b/c'), 'a%20b%2Fc')
+})
 
 test('the R2 is found by vendor, name or id containing "DiFluid" or "R2", case-insensitively', () => {
   const scale: SensorListEntry = { name: 'Acaia scale', info: { id: 'sensor:acaia:1', vendor: 'Acaia' } }
