@@ -5,6 +5,7 @@ import { applyBestpressoPreferences, migrateLegacyScreensaverBrightness } from '
 
 migrateLegacyScreensaverBrightness()
 applyBestpressoPreferences()
+void import('./features/settings/preferencesMirror.ts').then(({ bootPreferencesMirror }) => bootPreferencesMirror())
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
