@@ -3,6 +3,7 @@ import { DEFAULT_GRINDER_OFFSET, normalizeGrinderOffset } from '../../domain/gri
 import type { TemperatureUnit } from '../../domain/temperature'
 import { resolveLanguage, setActiveLanguage, type LanguagePreference } from '../../i18n/index.ts'
 import type { ClockFormat } from '../sleep/deviceTime'
+import { DEFAULT_SCREENSAVER_BRIGHTNESS, LEGACY_SCREENSAVER_BRIGHTNESS } from './displayBrightnessDefaults.ts'
 
 export type ChartLineWeight = 'fine' | 'standard' | 'bold'
 
@@ -31,7 +32,7 @@ export const DEFAULT_BESTPRESSO_PREFERENCES: BestpressoPreferences = {
   chartLineWeight: 'fine',
   temperatureUnit: 'C',
   clockFormat: 'device',
-  screensaverBrightness: 7,
+  screensaverBrightness: DEFAULT_SCREENSAVER_BRIGHTNESS,
   language: 'auto',
   grinderOffset: DEFAULT_GRINDER_OFFSET,
 }
@@ -63,6 +64,24 @@ export function normalizeBestpressoPreferences(value: unknown): BestpressoPrefer
     clockFormat: candidate.clockFormat === '12h' || candidate.clockFormat === '24h' ? candidate.clockFormat : 'device',
     language: candidate.language === 'en' || candidate.language === 'de' ? candidate.language : 'auto',
     grinderOffset: normalizeGrinderOffset(candidate.grinderOffset),
+  }
+}
+
+const BRIGHTNESS_MIGRATION_KEY = 'bestpresso.brightness-migration.v1'
+
+/** Runs once per origin: a stored screensaver brightness of 7 % is the old default, not a choice. */
+export function migrateLegacyScreensaverBrightness(source?: Pick<Storage, 'getItem' | 'setItem'>) {
+  try {
+    const storage = source ?? window.localStorage
+    if (storage.getItem(BRIGHTNESS_MIGRATION_KEY) !== null) return
+    const stored = storage.getItem(BESTPRESSO_PREFERENCES_KEY)
+    const parsed = stored ? JSON.parse(stored) : null
+    if (parsed && typeof parsed === 'object' && parsed.screensaverBrightness === LEGACY_SCREENSAVER_BRIGHTNESS) {
+      storage.setItem(BESTPRESSO_PREFERENCES_KEY, JSON.stringify({ ...parsed, screensaverBrightness: DEFAULT_SCREENSAVER_BRIGHTNESS }))
+    }
+    storage.setItem(BRIGHTNESS_MIGRATION_KEY, '1')
+  } catch {
+    // Storage unavailable or unreadable: keep the stored value, retry on the next start.
   }
 }
 

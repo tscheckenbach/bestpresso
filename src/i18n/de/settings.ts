@@ -167,7 +167,7 @@ export const settingsDe = {
   'settings.power.brightnessHintDefault': '100 übergibt die Kontrolle wieder an das Betriebssystem',
   'settings.power.limitBrightness': 'Helligkeit bei niedrigem Akkustand begrenzen',
   'settings.power.screensaverBrightness': 'Helligkeit des Bildschirmschoners',
-  'settings.power.screensaverBrightnessHint': 'Wird verwendet, während die Maschine schläft. Standard: 7 %.',
+  'settings.power.screensaverBrightnessHint': 'Wird verwendet, während die Maschine schläft. Standard: 60 %.',
   'settings.power.battery.eyebrow': 'Akku',
   'settings.power.battery.title': 'Laden',
   'settings.power.chargingMode': 'Lademodus',

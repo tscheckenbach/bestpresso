@@ -1,6 +1,7 @@
 import type { MachineReadiness } from '../../domain/brewing'
+import { DEFAULT_SCREENSAVER_BRIGHTNESS } from '../settings/displayBrightnessDefaults.ts'
 
-export const SLEEP_DISPLAY_BRIGHTNESS = 7
+export const SLEEP_DISPLAY_BRIGHTNESS = DEFAULT_SCREENSAVER_BRIGHTNESS
 
 interface SleepControlApi {
   setMachineState: (state: 'sleeping') => Promise<void>

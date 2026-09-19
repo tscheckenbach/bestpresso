@@ -1,4 +1,5 @@
 import { t } from '../../i18n/index.ts'
+import { DEFAULT_NORMAL_BRIGHTNESS } from './displayBrightnessDefaults.ts'
 
 interface DisplayBrightnessDependencies {
   read: () => Promise<{ requestedBrightness?: number; brightness?: number }>
@@ -26,25 +27,25 @@ export function createDisplayBrightnessPolicy(api: DisplayBrightnessDependencies
       return result
     }),
     replay: () => enqueue(async () => {
-      const saved = api.load()
-      if (saved === null || dimmed) return
+      // The dimmed flag lives in memory only: a reload while asleep leaves Decaid at the screensaver
+      // value. Normal brightness is the saved choice or the fixed default, so this heals that state.
+      if (dimmed) return
+      const target = api.load() ?? DEFAULT_NORMAL_BRIGHTNESS
       const state = await api.read()
-      if ((state.requestedBrightness ?? state.brightness) !== saved) await api.write(saved)
+      if ((state.requestedBrightness ?? state.brightness) !== target) await api.write(target)
     }),
     dim: (value: number) => enqueue(async () => {
       if (dimmed) return
-      // Decaid reports the current override, not a separate normal-screen setting.
-      // After a reload during sleep that can already be the screensaver brightness.
-      const saved = api.load()
-      const state = saved === null ? await api.read() : undefined
-      beforeSleep = saved ?? state?.requestedBrightness ?? state?.brightness ?? 100
+      // Never derive normal brightness from Decaid's current override: after a reload during
+      // sleep that already is the screensaver value and would be restored as "normal" (stuck at 7 %).
+      beforeSleep = api.load() ?? DEFAULT_NORMAL_BRIGHTNESS
       await api.write(value)
       dimmed = true
     }),
     restore: () => enqueue(async () => {
       // A disconnect/wake callback is not itself permission to reset brightness.
       if (!dimmed) return
-      await api.write(api.load() ?? beforeSleep ?? 100)
+      await api.write(api.load() ?? beforeSleep ?? DEFAULT_NORMAL_BRIGHTNESS)
       beforeSleep = null
       dimmed = false
     }),

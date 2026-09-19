@@ -164,7 +164,7 @@ export const settingsEn = {
   'settings.power.brightnessHintDefault': '100 returns control to the operating system',
   'settings.power.limitBrightness': 'Limit brightness on low battery',
   'settings.power.screensaverBrightness': 'Screensaver brightness',
-  'settings.power.screensaverBrightnessHint': 'Used while the machine sleeps. Default: 7%.',
+  'settings.power.screensaverBrightnessHint': 'Used while the machine sleeps. Default: 60%.',
   'settings.power.battery.eyebrow': 'Battery',
   'settings.power.battery.title': 'Charging',
   'settings.power.chargingMode': 'Charging mode',
