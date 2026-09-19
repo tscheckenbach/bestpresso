@@ -41,6 +41,7 @@ export const demoShotPoints = demoShotMeasurements.map((point, index) => {
 export const demoLiveBrewFixture: LiveBrewState = {
   active: true,
   visible: true,
+  heldByUser: false,
   startedAt: Date.now() - 48_000,
   kind: 'espresso',
   profileName: 'Adaptive V2 — stage strip demo',

@@ -153,6 +153,8 @@ export interface LiveBrewState {
   shotIdPending?: boolean
   active: boolean
   visible: boolean
+  /** A completed espresso result that only the allowed user actions may replace. */
+  heldByUser: boolean
   startedAt?: number
   kind?: 'espresso' | 'cleaning'
   profileName?: string
@@ -160,6 +162,8 @@ export interface LiveBrewState {
   tdsPercent?: number
   eyPercent?: number
   scaleWeight?: number
+  /** Whether this completed pull still had a scale when its result was captured. */
+  scaleConnectedAtCompletion?: boolean
   elapsedMs: number
   points: LiveShotPoint[]
 }

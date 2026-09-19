@@ -66,6 +66,13 @@ export const brewEn = {
   'brew.liveScreen.close': 'Close',
   'brew.liveScreen.runningAriaLabel': 'Running {name}',
 
+  // LiveHoldBanner.tsx (deferred states in the held result window)
+  'brew.liveHold.ariaLabel': 'Machine status notices',
+  'brew.liveHold.water': 'Refill water',
+  'brew.liveHold.connection': 'Connection to the machine interrupted',
+  'brew.liveHold.scale': 'Connection to the scale interrupted',
+  'brew.liveHold.sleeping': 'Machine is sleeping',
+
   // LiveTdsAction.tsx ("TDS messen" in the finished pull window)
   'brew.liveTds.measure': 'Measure TDS',
   'brew.liveTds.ariaLabel': 'Measure TDS of this pull with the DiFluid R2',

@@ -68,6 +68,13 @@ export const brewDe = {
   'brew.liveScreen.close': 'Schließen',
   'brew.liveScreen.runningAriaLabel': '{name} läuft',
 
+  // LiveHoldBanner.tsx (zurückgestellte Zustände im gehaltenen Ergebnisfenster)
+  'brew.liveHold.ariaLabel': 'Hinweise zum Maschinenzustand',
+  'brew.liveHold.water': 'Wasser nachfüllen',
+  'brew.liveHold.connection': 'Verbindung zur Maschine unterbrochen',
+  'brew.liveHold.scale': 'Verbindung zur Waage unterbrochen',
+  'brew.liveHold.sleeping': 'Maschine schläft',
+
   // LiveTdsAction.tsx ("TDS messen" im Fenster des beendeten Bezugs)
   'brew.liveTds.measure': 'TDS messen',
   'brew.liveTds.ariaLabel': 'TDS dieses Bezugs mit dem DiFluid R2 messen',
