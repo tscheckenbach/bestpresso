@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
+import { withDisplayedScaleWeight, withHomeMachineDisplay, withHomeTankDisplay, withScaleConnection } from './homeDisplayUpdates'
 import { cloneJsonData, createId } from '../../utils/browserCompatibility'
-import { t } from '../../i18n/index.ts'
+import { formatDecimal, t } from '../../i18n/index.ts'
 import { playCompletionSound } from '../../audio/completionSound'
 import { deleteProfile, updateSettings } from '../../api/decaid/client'
 import { librarySaveMetadata } from '../profiles/profileLibraryModel'
@@ -32,8 +33,10 @@ import { assertMatchingProfileReadback, assertVerifiedProfileRecord, ProfileSave
 import { rinseWorkflowPatchFromMachineSettings } from './flushSettings'
 import { isSuccessfulEspressoCompletion, shouldPlayCompletionCue } from './completionCue'
 import { DEMO_BREW_TICK_MS, demoBrewForProfile, demoBrewPointsAtElapsed, demoPullIsEnabled, isConnectedMockDe1, type DemoBrewDefinition } from './demoBrew'
-import { advanceShotTimeline, appendLiveShotSample, beginSkipTransition, isEspressoMonitoringSnapshot, observeSkipTransition, type SkipTransition } from './liveShotState'
-import { shouldRunBackgroundScaleScan, sleepMachineWithConfiguredScalePolicy } from './sleepControl'
+import { advanceShotTimeline, appendLiveShotSample, beginSkipTransition, isEspressoMonitoringSnapshot, observeSkipTransition, shouldAutoTareAtShotStart, type SkipTransition } from './liveShotState'
+import { createStopObservation, requestMachineStop } from './stopRequest'
+import { createBackgroundScaleSearch } from './backgroundScaleSearch'
+import { sleepMachineWithConfiguredScalePolicy } from './sleepControl'
 import { utilityElapsedMs, utilityTimerStartedAt } from './utilityOperationTiming'
 import { readBestpressoPreferences, useBestpressoPreferences } from '../settings/bestpressoPreferences'
 import { UNIFIED_SETTINGS_SAVED_EVENT, type UnifiedSettingsSnapshot } from '../settings/useUnifiedSettings'
@@ -45,7 +48,6 @@ const currentWaterThresholds = () => {
 
 const shotToDomain = (shot: ShotRecord) => reconcileStageReasons(withStageEvidence(rawShotToDomain(shot), readStageEvidence(getDecaidEndpoints().apiBase, shot.id)))
 const MINIMUM_SCALE_SCAN_MS = 10_000
-const SCALE_SCAN_RETRY_DELAY_MS = 5_000
 const fixtureProfiles = profilesWithParsedTitles(brewingFixture.profiles)
 const localScaleFixture = import.meta.env.DEV
   ? scaleFixtureForKey(new URLSearchParams(window.location.search).get('mockScale'))
@@ -225,6 +227,8 @@ export function useBrewingData() {
   const scaleStreamConnected = useRef(Boolean(localScaleFixture))
   const scaleTareInFlight = useRef(false)
   const brewStopRequestInFlight = useRef(false)
+  const latestMachineTimestamp = useRef<string | undefined>(undefined)
+  const pendingStopRequest = useRef<{ session: LiveShotSession; evidence: ReturnType<typeof createStopObservation<LiveShotSession>> } | null>(null)
   const brewSkipRequestInFlight = useRef(false)
   const brewSkipTransition = useRef<SkipTransition | null>(null)
   const cleaningStartInFlight = useRef(false)
@@ -362,12 +366,7 @@ export function useBrewingData() {
   }
 
   const setDisplayedScaleWeight = (weight: number) => {
-    setModel((current) => ({
-      ...current,
-      utilities: current.utilities.map((utility) => utility.id === 'scale'
-        ? { ...utility, metrics: utility.metrics.map((metric) => ({ ...metric, value: weight.toFixed(1) })) }
-        : utility),
-    }))
+    setModel(current => withDisplayedScaleWeight(current, weight))
   }
 
   const requestScaleTare = async (silent = false) => {
@@ -424,6 +423,21 @@ export function useBrewingData() {
     let timeToReadyEstimate: { deadline: number; receivedAt: number } | null = null
     let latestShotRefreshTimeout: number | null = null
     let preferredScaleId: string | null = null
+    let snapshotConnected = false
+    const backgroundScaleSearch = createBackgroundScaleSearch({
+      state: () => ({ preferredScaleId, scaleConnected: connectedScale.current,
+        machineConnected: machineConnectionRef.current === 'connected' && snapshotConnected, readiness: previousReadiness.current,
+        machineBusy: Boolean(liveShotSession.current || utilityOperationSession.current || pendingCleaningSequence.current),
+      }),
+      scan: async () => {
+        const devices = await runScaleScan()
+        if (!disposed && devices.some(device => device.type === 'scale' && device.state === 'connected')) connectedScale.current = true
+      },
+      schedule: (callback, delay) => window.setTimeout(callback, delay),
+      cancel: timer => window.clearTimeout(timer),
+    })
+    const resumeScaleSearch = () => { if (document.visibilityState === 'visible') backgroundScaleSearch.reset() }
+    document.addEventListener('visibilitychange', resumeScaleSearch)
     let pendingYieldFinalization: PendingYieldFinalization | null = null
     let pendingScaleRenderWeight: { display: number; operational: number } | null = null
     let scaleRenderFrame: number | null = null
@@ -461,6 +475,8 @@ export function useBrewingData() {
       machineConnectionRef.current = next
       setMachineConnection(next)
       if (next !== 'connected') {
+        pendingStopRequest.current?.evidence.disconnect()
+        latestMachineTimestamp.current = undefined
         hotWaterMachineState = undefined
         hotWaterSettings.disconnect()
         previousReadiness.current = null
@@ -471,6 +487,7 @@ export function useBrewingData() {
           void restoreDisplay()
         }
       }
+      backgroundScaleSearch.refresh()
     }
 
     const applyConnectedDevices = (devices: Awaited<ReturnType<typeof getDevices>>) => {
@@ -478,16 +495,17 @@ export function useBrewingData() {
       const activeScale = localScaleFixture ?? devices.find((device) => device.type === 'scale' && device.state === 'connected')
       const scaleConnected = scaleConnectionIsActive(Boolean(activeScale), scaleStreamConnected.current)
       connectedScale.current = scaleConnected
-      if (scaleConnected) setAvailableScales([])
+      if (scaleConnected) setAvailableScales(current => current.length ? [] : current)
       setMockDe1Connected(isConnectedMockDe1(connectedMachine))
       updateMachineConnection(connectedMachine ? 'connected' : 'disconnected')
-      setScale((current) => current.status === 'searching'
+      backgroundScaleSearch.refresh()
+      setScale((current) => withScaleConnection(current, current.status === 'searching'
         ? current
         : activeScale
           ? { status: 'connected', id: activeScale.id, name: activeScale.name || t('brew.data.scale.fallbackName') }
           : scaleStreamConnected.current
             ? { ...current, status: 'connected', name: current.name || t('brew.data.scale.fallbackName') }
-            : { status: 'disconnected' })
+            : { status: 'disconnected' }))
     }
 
     const refreshConnectedDevices = () => getDevices().then((devices) => {
@@ -631,18 +649,21 @@ export function useBrewingData() {
         setScale(localScaleFixture)
         return
       }
-      setScale((current) => ({ ...current, status: 'connected' }))
+      setScale((current) => current.status === 'connected' ? current : { ...current, status: 'connected' })
       refreshConnectedDevices().then((devices) => {
         if (disposed) return
         const connectedScale = devices.find((device) => device.type === 'scale' && device.state === 'connected')
-        setScale({ status: 'connected', id: connectedScale?.id, name: connectedScale?.name || t('brew.data.scale.fallbackName') })
+        setScale(current => withScaleConnection(current, { status: 'connected', id: connectedScale?.id, name: connectedScale?.name || t('brew.data.scale.fallbackName') }))
       }).catch(() => undefined)
     }
 
     refreshConnectedDevices().catch(() => undefined)
 
     const refreshPreferredScale = () => getSettings().then((settings) => {
-      if (!disposed) preferredScaleId = settings.preferredScaleId?.trim() || null
+      if (!disposed) {
+        preferredScaleId = settings.preferredScaleId?.trim() || null
+        backgroundScaleSearch.refresh()
+      }
     }).catch(() => undefined)
     void refreshPreferredScale()
 
@@ -745,6 +766,8 @@ export function useBrewingData() {
 
     const machine = subscribe<MachineSnapshot>('/machine/snapshot', (snapshot) => {
       if (machineConnectionRef.current !== 'connected') return
+      pendingStopRequest.current?.evidence.observe(snapshot, liveShotSession.current)
+      if (snapshot.timestamp && Number.isFinite(Date.parse(snapshot.timestamp)) && (!latestMachineTimestamp.current || Date.parse(snapshot.timestamp) > Date.parse(latestMachineTimestamp.current))) latestMachineTimestamp.current = snapshot.timestamp
       const machineState = (typeof snapshot.state === 'string' ? snapshot.state : snapshot.state?.state)?.toLowerCase()
       const wasIdle = hotWaterMachineState === 'idle'
       hotWaterMachineState = machineState
@@ -823,7 +846,7 @@ export function useBrewingData() {
             points: [],
           }
           if (!isCleaning) {
-            void requestScaleTare(true)
+            if (shouldAutoTareAtShotStart(snapshot)) void requestScaleTare(true)
             const adHocProfileAtBrewStart = retainedAdHocProfileAtBrewStart(currentModel.activeProfileId, retainedAdHocProfileId.current)
             if (adHocProfileAtBrewStart !== retainedAdHocProfileId.current) {
               retainedAdHocProfileId.current = adHocProfileAtBrewStart
@@ -869,24 +892,19 @@ export function useBrewingData() {
         setSleepScreenActive(false)
       }
       previousReadiness.current = readiness
+      backgroundScaleSearch.refresh()
       if (readiness !== 'heating') {
         timeToReadyEstimate = null
         setHeatingSeconds(null)
       }
-      setModel((current) => ({
-        ...current,
-        readiness,
-        utilities: current.utilities.map((utility) => {
-          if (utility.id === 'steam') return { ...utility, metrics: utility.metrics.map((metric) => metric.id === 'current' && snapshot.steamTemperature !== undefined ? { ...metric, value: String(Math.round(snapshot.steamTemperature)), highlight: snapshot.steamTemperature < STEAM_HEATER_READY_C } : metric) }
-          if (utility.id === 'tank') {
-            const tankState = waterTankLevelState(latestTankVolume.current ?? Number.POSITIVE_INFINITY, machineNeedsWater.current, currentWaterThresholds())
-            return { ...utility, alert: tankState === 'needsWater', warning: tankState === 'warning' }
-          }
-          return utility
-        }),
-      }))
+      setModel(current => withHomeMachineDisplay(current, readiness, snapshot.steamTemperature, STEAM_HEATER_READY_C,
+        waterTankLevelState(latestTankVolume.current ?? Number.POSITIVE_INFINITY, machineNeedsWater.current, currentWaterThresholds())))
     }, (connected) => {
+      snapshotConnected = connected
       if (!connected) {
+        pendingStopRequest.current?.evidence.disconnect()
+        latestMachineTimestamp.current = undefined
+        previousReadiness.current = null
         readinessTracker.current.reset()
         brewSkipTransition.current = null
         completeLiveShot(true)
@@ -895,6 +913,9 @@ export function useBrewingData() {
       } else if (machineConnectionRef.current === 'fixture') {
         updateMachineConnection('connecting')
       }
+      // A renewed telemetry connection must not retain a five-minute search delay.
+      if (connected) backgroundScaleSearch.reset()
+      else backgroundScaleSearch.refresh()
       setConnection((current) => connected ? 'connected' : current === 'fixture' ? current : 'disconnected')
     })
 
@@ -911,6 +932,7 @@ export function useBrewingData() {
       if (displayWeight !== undefined && liveWeight !== undefined) {
         scaleStreamConnected.current = true
         connectedScale.current = true
+        backgroundScaleSearch.refresh()
         if (utilityOperationSession.current?.kind === 'hotWater') utilityOperationSession.current.weightGrams = liveWeight
         scheduleScaleWeightRender(displayWeight, liveWeight)
       }
@@ -924,6 +946,7 @@ export function useBrewingData() {
       if (snapshot.status === 'connected') {
         scaleStreamConnected.current = true
         connectedScale.current = true
+        backgroundScaleSearch.refresh()
         setUtilityOperation((current) => current?.kind === 'hotWater' ? { ...current, scaleConnected: true } : current)
         refreshConnectedScale()
         return
@@ -932,10 +955,11 @@ export function useBrewingData() {
         finishPendingYield()
         scaleStreamConnected.current = false
         connectedScale.current = false
+        backgroundScaleSearch.refresh()
         latestScaleSnapshot.current = {}
         if (utilityOperationSession.current?.kind === 'hotWater') utilityOperationSession.current.weightGrams = undefined
         setUtilityOperation((current) => current?.kind === 'hotWater' ? { ...current, scaleConnected: false, weightGrams: undefined } : current)
-        setScale((current) => current.status === 'searching' ? current : { status: 'disconnected' })
+        setScale((current) => current.status === 'searching' ? current : withScaleConnection(current, { status: 'disconnected' }))
         return
       }
     }, (socketConnected) => {
@@ -949,16 +973,7 @@ export function useBrewingData() {
       const levelPercent = Math.max(0, Math.min(100, sensorLevel / WATER_TANK_SENSOR_FULL_MM * 100))
       const tankState = waterTankLevelState(volume, machineNeedsWater.current, currentWaterThresholds())
       latestTankVolume.current = volume
-      setModel((current) => ({
-        ...current,
-        utilities: current.utilities.map((utility) => utility.id === 'tank' ? {
-          ...utility,
-          alert: tankState === 'needsWater',
-          warning: tankState === 'warning',
-          levelPercent,
-          metrics: utility.metrics.map((metric) => ({ ...metric, value: String(volume) })),
-        } : utility),
-      }))
+      setModel(current => withHomeTankDisplay(current, formatDecimal(volume), levelPercent, tankState))
     }, () => undefined)
 
     const timeToReady = subscribe<TimeToReadyFrame>('/plugins/time-to-ready.reaplugin/timeToReady', (frame) => {
@@ -1008,28 +1023,16 @@ export function useBrewingData() {
       void refreshPreferredScale()
     }, 30000)
 
-    let backgroundScaleSearchTimeout: number | null = null
-    const scheduleBackgroundScaleSearch = () => {
-      backgroundScaleSearchTimeout = window.setTimeout(async () => {
-        backgroundScaleSearchTimeout = null
-        if (disposed) return
-        if (shouldRunBackgroundScaleScan(preferredScaleId, connectedScale.current, previousReadiness.current)) {
-          try {
-            const devices = await runScaleScan()
-            if (devices.some((device) => device.type === 'scale' && device.state === 'connected')) connectedScale.current = true
-          } catch { /* the next scheduled scan can retry */ }
-        }
-        if (!disposed) scheduleBackgroundScaleSearch()
-      }, SCALE_SCAN_RETRY_DELAY_MS)
-    }
-    scheduleBackgroundScaleSearch()
+    backgroundScaleSearch.refresh()
 
     return () => {
       disposed = true
+      pendingStopRequest.current = null
+      backgroundScaleSearch.dispose()
+      document.removeEventListener('visibilitychange', resumeScaleSearch)
       window.clearInterval(refreshWorkflow)
       window.clearInterval(refreshDeviceConnections)
       window.clearInterval(refreshPreferredScaleSetting)
-      if (backgroundScaleSearchTimeout !== null) window.clearTimeout(backgroundScaleSearchTimeout)
       window.clearInterval(heatingCountdown)
       if (latestShotRefreshTimeout !== null) window.clearTimeout(latestShotRefreshTimeout)
       const pendingYieldTimeout = pendingYieldFinalization?.timeout
@@ -1249,13 +1252,24 @@ export function useBrewingData() {
     brewSkipTransition.current = null
     setBrewStopPending(true)
     showMachineActionError(null)
-    try {
-      await setMachineState('idle')
-    } catch {
-      brewStopRequestInFlight.current = false
-      setBrewStopPending(false)
-      showMachineActionError(t('brew.data.error.stopRejected'))
-    }
+    const session = liveShotSession.current
+    const request = { session, evidence: createStopObservation(session, latestMachineTimestamp.current) }
+    pendingStopRequest.current = request
+    const result = await requestMachineStop({
+      sendIdle: () => setMachineState('idle'),
+      observation: () => pendingStopRequest.current === request ? request.evidence.status(liveShotSession.current) : 'superseded',
+      wait: (ms) => new Promise((resolve) => window.setTimeout(resolve, ms)),
+    })
+    if (pendingStopRequest.current !== request) return
+    pendingStopRequest.current = null
+    if (liveShotSession.current && liveShotSession.current !== session) return
+    brewStopRequestInFlight.current = false
+    setBrewStopPending(false)
+    if (result === 'confirmed') return
+    showMachineActionError(result === 'disconnected' || result === 'superseded'
+      ? t('brew.data.error.stopUnconfirmedLost')
+      : result === 'failed' ? t('brew.data.error.stopRequestFailed')
+        : t('brew.data.error.stopNotConfirmed'))
   }
 
   const skipBrewStage = async (): Promise<boolean> => {
