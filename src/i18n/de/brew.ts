@@ -9,7 +9,7 @@ export const brewDe = {
   'brew.metric.temperatureRange': 'Temperaturbereich',
   'brew.metric.grindSize': 'Mahlgrad',
   'brew.metric.dose': 'Dosis',
-  'brew.metric.grinderSubtext': 'EG-1 · Ring {ring}',
+  'brew.metric.grinderSubtext': 'Weber {weber}',
 
   // EG-1 Weber/Ring-Umschalter (BrewingPanel.tsx Mahlgrad-Metrik, ProfilesPanel.tsx Mahlgrad-Detail)
   'brew.grinder.variant.weber': 'Weber',

@@ -7,7 +7,7 @@ export const brewEn = {
   'brew.metric.temperatureRange': 'Temperature range',
   'brew.metric.grindSize': 'Grind size',
   'brew.metric.dose': 'Dose',
-  'brew.metric.grinderSubtext': 'EG-1 · Ring {ring}',
+  'brew.metric.grinderSubtext': 'Weber {weber}',
 
   // EG-1 Weber/Ring switcher (BrewingPanel.tsx grind metric, ProfilesPanel.tsx grind detail)
   'brew.grinder.variant.weber': 'Weber',

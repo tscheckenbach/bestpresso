@@ -4,14 +4,16 @@ import test from 'node:test'
 import { grinderReadout } from '../src/features/brew/grinderReadout.ts'
 import { setActiveLanguage } from '../src/i18n/index.ts'
 
-test('shows the Weber value from burr lock with the default 5.0 offset', () => {
-  assert.deepEqual(grinderReadout('1.0'), { value: '6.0', subtext: 'EG-1 · Ring 1.0' })
-  assert.deepEqual(grinderReadout('0.8'), { value: '5.8', subtext: 'EG-1 · Ring 0.8' })
-  assert.deepEqual(grinderReadout('0.5'), { value: '5.5', subtext: 'EG-1 · Ring 0.5' })
+// Owner's request 19.09.2026: the ring reading (what is dialled on the EG-1) is the large value,
+// the Weber value from burr lock (default offset 5.0) is the subtext.
+test('shows the ring reading large and the Weber value from burr lock (default 5.0 offset) as subtext', () => {
+  assert.deepEqual(grinderReadout('1.0'), { value: '1.0', subtext: 'Weber 6.0' })
+  assert.deepEqual(grinderReadout('0.8'), { value: '0.8', subtext: 'Weber 5.8' })
+  assert.deepEqual(grinderReadout('0.5'), { value: '0.5', subtext: 'Weber 5.5' })
 })
 
 test('honors a non-default offset', () => {
-  assert.deepEqual(grinderReadout('0.7', 4.5), { value: '5.2', subtext: 'EG-1 · Ring 0.7' })
+  assert.deepEqual(grinderReadout('0.7', 4.5), { value: '0.7', subtext: 'Weber 5.2' })
 })
 
 test('keeps a non-numeric ring reading unchanged, with no subtext', () => {
@@ -22,7 +24,7 @@ test('keeps a non-numeric ring reading unchanged, with no subtext', () => {
 test('uses the German decimal comma in the subtext when the German catalog is active', () => {
   setActiveLanguage('de', ['de-DE'])
   try {
-    assert.deepEqual(grinderReadout('1.0'), { value: '6.0', subtext: 'EG-1 · Ring 1,0' })
+    assert.deepEqual(grinderReadout('1.0'), { value: '1.0', subtext: 'Weber 6,0' })
   } finally {
     setActiveLanguage('en', ['en-US'])
   }
@@ -37,9 +39,9 @@ test('Metric passes variants and the selected variant through to the ruler', () 
   assert.match(metric, /variants: edit\.variants, selectedVariantId: edit\.selectedVariantId, onSave: edit\.onSave/)
 })
 
-test('BrewingPanel offers a Weber (default) and Ring tab for the grind metric and saves the ring value back', () => {
+test('BrewingPanel offers a Ring (default) and Weber tab for the grind metric and saves the ring value back', () => {
   assert.match(brewingPanel, /label: t\('brew\.metric\.grindSize'\), value: grindReadout\.value, subtext: grindReadout\.subtext/)
-  assert.match(brewingPanel, /selectedVariantId: 'weber'/)
+  assert.match(brewingPanel, /selectedVariantId: 'ring'/)
   assert.match(brewingPanel, /id: 'weber',[\s\S]*?linkedOffset: grinderOffset,/)
   assert.match(brewingPanel, /id: 'ring',[\s\S]*?linkedOffset: 0,/)
   assert.match(brewingPanel, /onSave: \(value, variantId\) => onUpdateProfile\(activeProfile\.id, 'grindSetting', variantId === 'ring' \? value : weberToRing\(value, grinderOffset\)\)/)

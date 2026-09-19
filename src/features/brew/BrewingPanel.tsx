@@ -75,7 +75,8 @@ export function BrewingPanel({ profiles, activeProfileId, settingsDisabled, demo
     suggestionKey: 'grindSetting',
     presets: GRIND_RING_PRESETS.map((ring) => ringToWeber(ring, grinderOffset)),
     disabled: settingsDisabled,
-    selectedVariantId: 'weber',
+    // The ring scale is what the readout shows large (owner 19.09.2026), so the ruler opens on it.
+    selectedVariantId: 'ring',
     variants: [
       {
         id: 'weber',
