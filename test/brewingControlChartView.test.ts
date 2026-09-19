@@ -52,7 +52,8 @@ test('the mode switch is touch-sized and persists through Bestpresso preferences
 
 test('the live result appears only after a successful save and keeps measurement errors outside it', () => {
   assert.match(liveAction, /phase\.kind === 'done' && <BrewingChartResult pointId=\{shotId\} tds=\{phase\.tds\} ey=\{phase\.ey\}/)
-  assert.match(result, /<BrewingControlChart[\s\S]*current: true[\s\S]*mode=\{preferences\.brewingChartMode\}/)
+  assert.match(result, /currentPoint[\s\S]*current: true/)
+  assert.match(result, /<BrewingControlChart[\s\S]*points=\{currentPoint \? \[\.\.\.history\.points, currentPoint\] : history\.points\}[\s\S]*mode=\{preferences\.brewingChartMode\}/)
   assert.match(result, /updatePreferences\(\{ brewingChartMode \}\)/)
   assert.match(result, /ey === undefined[\s\S]*brew\.bcc\.state\.unavailableMissingDoseYield/)
   assert.match(liveAction, /phase\.kind === 'error'[\s\S]*system-message--error/)
@@ -61,5 +62,22 @@ test('the live result appears only after a successful save and keeps measurement
 test('the live layout fits the short landscape viewport without covering its header actions', () => {
   assert.match(styles, /\.live-tds-result \{[\s\S]*top:153px;[\s\S]*bottom:24px;/)
   assert.match(styles, /@media\(max-height:700px\)[\s\S]*top:122px; bottom:16px;/)
-  assert.match(styles, /--bcc-chart-size:min\(328px,calc\(100vw - 72px\),calc\(100vh - 272px\)\)/)
+  assert.match(styles, /--bcc-chart-size:min\(312px,calc\(100vw - 72px\)\)/)
+  assert.match(styles, /\.brewing-chart-history \{[^}]*min-height:44px;/)
+})
+
+test('history points use pointer selection, a 44px target and update the fixed values row', () => {
+  assert.match(component, /selectedId\?: string[\s\S]*onSelectPoint\?: \(point: BrewingControlPoint\) => void/)
+  assert.match(component, /onPointerUp=\{point\.current \? undefined : selectPoint\}/)
+  assert.match(component, /brewing-control-chart__hit" cx=\{x\} cy=\{y\} r=\{29\}/)
+  assert.match(styles, /brewing-control-chart__point--history \{ cursor:pointer; touch-action:manipulation;/)
+  assert.match(result, /selectedPoint \? historyPointText\(selectedPoint\) : plural\('brew\.bcc\.history\.count'/)
+  assert.match(result, /formatExtractionYield[\s\S]*formatTds[\s\S]*formatWeight[\s\S]*formatBrewRatio/)
+})
+
+test('history is painted before the current red point and failure does not remove that point', () => {
+  assert.match(component, /historyPoints\.filter\(\(point\) => point\.id !== selectedId\)[\s\S]*historyPoints\.filter\(\(point\) => point\.id === selectedId\)[\s\S]*projected\.filter\(\(point\) => point\.current\)/)
+  assert.match(styles, /--bcc-current:#e5484d/)
+  assert.match(result, /history\.status === 'error'[\s\S]*brew\.bcc\.history\.error/)
+  assert.match(result, /currentPoint \? \[\.\.\.history\.points, currentPoint\] : history\.points/)
 })

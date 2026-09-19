@@ -31,8 +31,8 @@ async function apiError(response: Response, fallback: string) {
   return new NewCoffeeApiError(body?.message || body?.error || fallback, response.status)
 }
 
-async function getJson<T>(path: string): Promise<T> {
-  const response = await fetch(`${resolveApiBase()}${path}`)
+async function getJson<T>(path: string, signal?: AbortSignal): Promise<T> {
+  const response = await fetch(`${resolveApiBase()}${path}`, { signal })
   if (!response.ok) throw await apiError(response, `Decaid ${path} returned ${response.status}`)
   return await response.json() as T
 }
@@ -53,6 +53,8 @@ async function sendJson<T>(path: string, method: 'POST' | 'PUT', body: unknown):
 export const createBean = (payload: Partial<Bean>) => sendJson<Bean>('/beans', 'POST', payload)
 export const createBeanBatch = (beanId: string, payload: Partial<BeanBatch>) => sendJson<BeanBatch>(`/beans/${encodeURIComponent(beanId)}/batches`, 'POST', payload)
 export const updateBeanBatch = (batchId: string, payload: Partial<BeanBatch>) => sendJson<BeanBatch>(`/bean-batches/${encodeURIComponent(batchId)}`, 'PUT', payload)
+/** Read-only lookup used to resolve a shot's batch to the stable bean identity. */
+export const getBeanBatchById = (batchId: string, signal?: AbortSignal) => getJson<BeanBatch>(`/bean-batches/${encodeURIComponent(batchId)}`, signal)
 
 // -- Grinders (step 4, once) --------------------------------------------------------------------
 
@@ -100,7 +102,7 @@ export async function deleteKaffeeStoreValue(key: string) {
 
 // -- Shots (step 5, 6) ----------------------------------------------------------------------------
 
-export const getShotById = (id: string) => getJson<ShotRecord>(`/shots/${encodeURIComponent(id)}`)
+export const getShotById = (id: string, signal?: AbortSignal) => getJson<ShotRecord>(`/shots/${encodeURIComponent(id)}`, signal)
 
 export async function getLatestShot(): Promise<ShotRecord | null> {
   const latest = await getJson<{ id?: string } | null>('/shots/latest')

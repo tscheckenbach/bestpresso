@@ -207,4 +207,12 @@ export const brewDe = {
   'brew.bcc.ratioLines': 'Ratio-Linien 1:1 bis 1:6',
   'brew.bcc.state.outsideRange': 'Außerhalb des Bereichs',
   'brew.bcc.state.unavailableMissingDoseYield': 'Chart nicht verfügbar: Dosis oder Ertrag fehlt.',
+  'brew.bcc.history.count': { one: '{count} früherer Bezug', other: '{count} frühere Bezüge' },
+  'brew.bcc.history.values': '{date} · EXT {ext} % · TDS {tds} % · Dosis {dose} g · Ertrag {yield} g · Verhältnis {ratio}',
+  'brew.bcc.history.heuristic': 'Zuordnung nach Röster/Name, nicht bestätigt',
+  'brew.bcc.history.loading': 'Frühere Bezüge werden geladen …',
+  'brew.bcc.history.error': 'Frühere Bezüge konnten nicht geladen werden.',
+  'brew.bcc.history.partialError': '{count} frühere Bezüge konnten nicht geladen werden.',
+  'brew.bcc.history.pointAriaLabel': 'Früherer Bezug vom {date}: EXT {ext} %, TDS {tds} %{outside}',
+  'brew.bcc.history.unknownDate': 'Datum unbekannt',
 } satisfies Translation<typeof brewEn>

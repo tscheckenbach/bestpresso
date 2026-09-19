@@ -1,5 +1,5 @@
 import { useId } from 'react'
-import { activeLanguage, t } from '../../i18n/index.ts'
+import { activeLanguage, dateFormatter, t } from '../../i18n/index.ts'
 import {
   BREW_RATIOS,
   EY_AXIS,
@@ -24,6 +24,8 @@ export interface BrewingControlChartProps {
   points?: readonly BrewingControlPoint[]
   mode: ChartMode
   onModeChange: (mode: ChartMode) => void
+  selectedId?: string
+  onSelectPoint?: (point: BrewingControlPoint) => void
   className?: string
 }
 
@@ -61,14 +63,27 @@ const markerPoints = (direction: OutsideDirection, x: number, y: number) => {
 
 const displayLocale = (): SupportedLocale => activeLanguage() === 'de' ? 'de-DE' : 'en-US'
 
-const pointDescription = (point: ProjectedPoint, locale: SupportedLocale) => t('brew.bcc.pointAriaLabel', {
-  kind: t(point.current ? 'brew.bcc.point.current' : 'brew.bcc.point.previous'),
-  ext: formatExtractionYield(point.eyPercent, locale) ?? '—',
-  tds: formatTds(point.tdsPercent, locale) ?? '—',
-  outside: point.outside ? ` · ${t('brew.bcc.state.outsideRange')}` : '',
-})
+const pointDate = (measuredAt: string | undefined) => {
+  if (!measuredAt) return undefined
+  const date = new Date(measuredAt)
+  if (!Number.isFinite(date.getTime())) return undefined
+  return dateFormatter({ year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' }).format(date)
+}
 
-export function BrewingControlChart({ points = [], mode, onModeChange, className }: BrewingControlChartProps) {
+const pointDescription = (point: ProjectedPoint, locale: SupportedLocale) => {
+  const values = {
+    kind: t(point.current ? 'brew.bcc.point.current' : 'brew.bcc.point.previous'),
+    ext: formatExtractionYield(point.eyPercent, locale) ?? '—',
+    tds: formatTds(point.tdsPercent, locale) ?? '—',
+    outside: point.outside ? ` · ${t('brew.bcc.state.outsideRange')}` : '',
+  }
+  const measuredAt = point.current ? undefined : pointDate(point.measuredAt)
+  return measuredAt
+    ? t('brew.bcc.history.pointAriaLabel', { date: measuredAt, ext: values.ext, tds: values.tds, outside: values.outside })
+    : t('brew.bcc.pointAriaLabel', values)
+}
+
+export function BrewingControlChart({ points = [], mode, onModeChange, selectedId, onSelectPoint, className }: BrewingControlChartProps) {
   const clipId = `${useId().replace(/:/g, '')}-bcc-plot`
   const locale = displayLocale()
   const projected = points.flatMap((point) => {
@@ -76,8 +91,10 @@ export function BrewingControlChart({ points = [], mode, onModeChange, className
     const value = projectPoint(point, { outsideInset: (radius + POINT_OUTLINE) / PLOT.side })
     return value ? [value] : []
   })
+  const historyPoints = projected.filter((point) => !point.current)
   const orderedPoints = [
-    ...projected.filter((point) => !point.current),
+    ...historyPoints.filter((point) => point.id !== selectedId),
+    ...historyPoints.filter((point) => point.id === selectedId),
     ...projected.filter((point) => point.current),
   ]
   const descriptions = orderedPoints.map((point) => pointDescription(point, locale))
@@ -145,9 +162,24 @@ export function BrewingControlChart({ points = [], mode, onModeChange, className
           const x = plotX(point.x)
           const y = plotY(point.y)
           const description = pointDescription(point, locale)
-          return <g className={point.current ? 'brewing-control-chart__point brewing-control-chart__point--current' : 'brewing-control-chart__point brewing-control-chart__point--history'} data-current={point.current ? 'true' : undefined} aria-label={description} key={point.id}>
+          const selected = !point.current && point.id === selectedId
+          const selectPoint = () => { if (!point.current) onSelectPoint?.(point) }
+          return <g
+            className={point.current ? 'brewing-control-chart__point brewing-control-chart__point--current' : `brewing-control-chart__point brewing-control-chart__point--history${selected ? ' brewing-control-chart__point--selected' : ''}`}
+            data-current={point.current ? 'true' : undefined}
+            aria-label={description}
+            aria-pressed={point.current ? undefined : selected}
+            role={point.current ? undefined : 'button'}
+            tabIndex={point.current ? undefined : 0}
+            onPointerUp={point.current ? undefined : selectPoint}
+            onKeyDown={point.current ? undefined : (event) => {
+              if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); selectPoint() }
+            }}
+            key={point.id}
+          >
             <title>{description}</title>
-            <circle className="brewing-control-chart__hit" cx={x} cy={y} r={16} />
+            <circle className="brewing-control-chart__hit" cx={x} cy={y} r={29} />
+            {selected && <circle className="brewing-control-chart__selection" cx={x} cy={y} r={11} />}
             <circle className="brewing-control-chart__dot" cx={x} cy={y} r={point.current ? CURRENT_RADIUS : HISTORY_RADIUS} />
             {point.outsideDirections.map((direction) => <polygon className="brewing-control-chart__outside-marker" points={markerPoints(direction, x, y)} key={direction} />)}
           </g>

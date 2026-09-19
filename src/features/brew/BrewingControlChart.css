@@ -31,8 +31,15 @@
 .brewing-control-chart__ratio-labels { font-size:16px; }
 .brewing-control-chart__directions,.brewing-control-chart__axis-labels { fill:var(--bcc-foreground); font-weight:600; }
 .brewing-control-chart__hit { fill:transparent; pointer-events:all; }
+.brewing-control-chart__point--history { cursor:pointer; touch-action:manipulation; }
+.brewing-control-chart__point--current .brewing-control-chart__hit { pointer-events:none; }
 .brewing-control-chart__dot { stroke:var(--bcc-point-outline); stroke-width:2; vector-effect:non-scaling-stroke; }
 .brewing-control-chart__point--history { opacity:.55; }
+.brewing-control-chart__point--selected { opacity:1; }
+.brewing-control-chart__selection { fill:none; stroke:var(--bcc-current); stroke-width:3; vector-effect:non-scaling-stroke; pointer-events:none; }
+.brewing-control-chart__point--history:focus-visible { outline:none; }
+.brewing-control-chart__point--history:focus-visible .brewing-control-chart__selection,
+.brewing-control-chart__point--history:focus-visible .brewing-control-chart__dot { stroke:var(--bcc-target-stroke); stroke-width:3; }
 .brewing-control-chart__point--history .brewing-control-chart__dot,.brewing-control-chart__point--history .brewing-control-chart__outside-marker { fill:var(--bcc-history); }
 .brewing-control-chart__point--current .brewing-control-chart__dot,.brewing-control-chart__point--current .brewing-control-chart__outside-marker { fill:var(--bcc-current); }
 .brewing-control-chart__outside-marker { stroke:var(--bcc-point-outline); stroke-width:1; stroke-linejoin:round; vector-effect:non-scaling-stroke; }
@@ -81,13 +88,19 @@
 .live-tds-result__readout,.live-tds-result__unavailable { margin:0; text-align:center; }
 .live-tds-result__readout { color:#f1f4f2; font-size:15px; line-height:20px; font-weight:600; font-variant-numeric:tabular-nums; }
 .live-tds-result__unavailable { color:#e7c969; font-size:13px; line-height:18px; }
+.brewing-chart-history { width:min(620px,100%); min-height:44px; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:3px; text-align:center; }
+.brewing-chart-history p { margin:0; }
+.brewing-chart-history__values { min-height:20px; color:var(--bcc-foreground); font-size:13px; line-height:20px; font-variant-numeric:tabular-nums; }
+.brewing-chart-history__status,.brewing-chart-history__heuristic { color:var(--bcc-muted); font-size:12px; line-height:17px; }
+.brewing-chart-history__error { color:#e7c969; }
 [data-theme="light"] .live-tds-result { border-color:rgba(38,58,46,.16); color:#263a2e; background:rgba(244,247,241,.98); box-shadow:0 18px 44px rgba(35,48,38,.15); }
 [data-theme="light"] .live-tds-result__readout { color:#263a2e; }
 [data-theme="light"] .live-tds-result__unavailable { color:#855600; }
+[data-theme="light"] .brewing-chart-history__error { color:#855600; }
 
 @media(max-height:700px) {
   .live-tds-result { top:122px; bottom:16px; }
-  .live-tds-result .brewing-control-chart { --bcc-chart-size:min(328px,calc(100vw - 72px),calc(100vh - 272px)); }
+  .live-tds-result .brewing-control-chart { --bcc-chart-size:min(312px,calc(100vw - 72px)); }
 }
 @media(prefers-reduced-motion:reduce) {
   .brewing-control-chart__mode button { transition:none; }

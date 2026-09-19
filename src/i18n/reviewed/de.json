@@ -4772,5 +4772,43 @@
   "newCoffee.save.finish": {
     "source": "Done",
     "translation": "Fertig"
+  },
+  "brew.bcc.history.count": {
+    "source": {
+      "one": "{count} previous shot",
+      "other": "{count} previous shots"
+    },
+    "translation": {
+      "one": "{count} früherer Bezug",
+      "other": "{count} frühere Bezüge"
+    }
+  },
+  "brew.bcc.history.values": {
+    "source": "{date} · EXT {ext} % · TDS {tds} % · Dose {dose} g · Yield {yield} g · Ratio {ratio}",
+    "translation": "{date} · EXT {ext} % · TDS {tds} % · Dosis {dose} g · Ertrag {yield} g · Verhältnis {ratio}"
+  },
+  "brew.bcc.history.heuristic": {
+    "source": "Matched by roaster/name, not confirmed",
+    "translation": "Zuordnung nach Röster/Name, nicht bestätigt"
+  },
+  "brew.bcc.history.loading": {
+    "source": "Loading previous shots…",
+    "translation": "Frühere Bezüge werden geladen …"
+  },
+  "brew.bcc.history.error": {
+    "source": "Previous shots could not be loaded.",
+    "translation": "Frühere Bezüge konnten nicht geladen werden."
+  },
+  "brew.bcc.history.partialError": {
+    "source": "{count} previous shots could not be loaded.",
+    "translation": "{count} frühere Bezüge konnten nicht geladen werden."
+  },
+  "brew.bcc.history.pointAriaLabel": {
+    "source": "Previous shot from {date}: EXT {ext} %, TDS {tds} %{outside}",
+    "translation": "Früherer Bezug vom {date}: EXT {ext} %, TDS {tds} %{outside}"
+  },
+  "brew.bcc.history.unknownDate": {
+    "source": "Unknown date",
+    "translation": "Datum unbekannt"
   }
 }

@@ -205,4 +205,12 @@ export const brewEn = {
   'brew.bcc.ratioLines': 'Ratio lines 1:1 to 1:6',
   'brew.bcc.state.outsideRange': 'Outside chart range',
   'brew.bcc.state.unavailableMissingDoseYield': 'Chart unavailable: dose or yield missing.',
+  'brew.bcc.history.count': { one: '{count} previous shot', other: '{count} previous shots' },
+  'brew.bcc.history.values': '{date} · EXT {ext} % · TDS {tds} % · Dose {dose} g · Yield {yield} g · Ratio {ratio}',
+  'brew.bcc.history.heuristic': 'Matched by roaster/name, not confirmed',
+  'brew.bcc.history.loading': 'Loading previous shots…',
+  'brew.bcc.history.error': 'Previous shots could not be loaded.',
+  'brew.bcc.history.partialError': '{count} previous shots could not be loaded.',
+  'brew.bcc.history.pointAriaLabel': 'Previous shot from {date}: EXT {ext} %, TDS {tds} %{outside}',
+  'brew.bcc.history.unknownDate': 'Unknown date',
 } as const
