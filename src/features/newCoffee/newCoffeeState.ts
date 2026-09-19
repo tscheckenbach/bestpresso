@@ -44,6 +44,8 @@ export interface MeasurementDraft {
   shotId?: string
   timeSeconds?: number
   plateauFlow?: number
+  /** Dose actually weighed for the loaded shot; EY falls back to `base.dose` when Decaid omits it. */
+  doseGrams?: number
   yieldGrams?: number
   choked: boolean
   tds?: number

@@ -26,6 +26,14 @@ test('setStep, setEntities and setAppliedWeber replace only their own field', ()
   assert.equal(state.appliedWeber, 6.0)
 })
 
+test('patchMeasurement carries the loaded shot actual dose without changing taste or save state', () => {
+  const state = newCoffeeReducer(initialWizardState, { type: 'patchMeasurement', patch: { shotId: 'shot-1', doseGrams: 18.2 } })
+  assert.equal(state.measurement.shotId, 'shot-1')
+  assert.equal(state.measurement.doseGrams, 18.2)
+  assert.deepEqual(state.measurement.tastes, [])
+  assert.equal(state.measurement.saved, false)
+})
+
 test('recordCorrectionRound clears the measurement draft, counts the round and returns to step 5', () => {
   let state = initialWizardState
   state = newCoffeeReducer(state, { type: 'patchMeasurement', patch: { tds: 9.2, saved: true } })

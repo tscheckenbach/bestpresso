@@ -1,8 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { formatDecimal, t } from '../../i18n/index.ts'
-import { useBestpressoPreferences } from '../settings/bestpressoPreferences.ts'
-import { BrewingControlChart } from './BrewingControlChart.tsx'
-import { LiveTdsError, liveTdsResultText, measureLiveTds, saveLiveTds, type LiveTdsErrorCode } from './liveTds.ts'
+import { BrewingChartResult } from './BrewingChartResult.tsx'
+import { LiveTdsError, measureLiveTds, saveLiveTds, type LiveTdsErrorCode } from './liveTds.ts'
 
 type LiveTdsPhase =
   | { kind: 'idle' }
@@ -39,7 +38,6 @@ const errorText = (code: LiveTdsErrorCode, detail?: string) => {
  */
 export function LiveTdsAction({ shotId, fallbackYield, initialResult, onSaved }: LiveTdsActionProps) {
   const [phase, setPhase] = useState<LiveTdsPhase>(() => initialResult ? { kind: 'done', ...initialResult } : { kind: 'idle' })
-  const { preferences, updatePreferences } = useBestpressoPreferences()
   const mounted = useRef(true)
   useEffect(() => {
     mounted.current = true
@@ -89,15 +87,7 @@ export function LiveTdsAction({ shotId, fallbackYield, initialResult, onSaved }:
       {busy && <div className="system-message system-message--saving" role="status">{phase.kind === 'measuring' ? t('brew.liveTds.measuringStatus') : t('brew.liveTds.savingStatus', { tds: formatDecimal(phase.tds, 2) })}</div>}
       {phase.kind === 'error' && <div className="system-message system-message--error" role="alert">{errorText(phase.code, phase.detail)}</div>}
     </div>}
-    {phase.kind === 'done' && <section className="live-tds-result" aria-label={t('brew.bcc.resultRegion')}>
-      <p className="live-tds-result__readout" role="status">{liveTdsResultText(phase.tds, phase.ey)}</p>
-      <BrewingControlChart
-        points={phase.ey === undefined ? [] : [{ id: shotId, tdsPercent: phase.tds, eyPercent: phase.ey, current: true }]}
-        mode={preferences.brewingChartMode}
-        onModeChange={(brewingChartMode) => updatePreferences({ brewingChartMode })}
-      />
-      {phase.ey === undefined && <p className="live-tds-result__unavailable">{t('brew.bcc.state.unavailableMissingDoseYield')}</p>}
-    </section>}
+    {phase.kind === 'done' && <BrewingChartResult pointId={shotId} tds={phase.tds} ey={phase.ey} />}
     <button className="live-pull-action live-pull-action--tds" type="button" disabled={busy} onClick={onClick} aria-label={t('brew.liveTds.ariaLabel')}>{label}</button>
   </>
 }

@@ -6,6 +6,7 @@ import { storedTdsResult } from '../src/domain/storedTds.ts'
 
 const history = readFileSync(new URL('../src/features/history/PreviousShotScreen.tsx', import.meta.url), 'utf8')
 const action = readFileSync(new URL('../src/features/brew/LiveTdsAction.tsx', import.meta.url), 'utf8')
+const result = readFileSync(new URL('../src/features/brew/BrewingChartResult.tsx', import.meta.url), 'utf8')
 const adapter = readFileSync(new URL('../src/api/decaid/adapters.ts', import.meta.url), 'utf8')
 const insights = readFileSync(new URL('../src/features/insights/InsightsScreen.tsx', import.meta.url), 'utf8')
 
@@ -21,7 +22,8 @@ test('a stored TDS initializes the exact P2 result surface and changes the butto
   assert.match(history, /initialResult=\{activeShot\.tdsPercent === undefined \? undefined : \{ tds: activeShot\.tdsPercent, ey: activeShot\.eyPercent \}\}/)
   assert.match(action, /useState<LiveTdsPhase>\(\(\) => initialResult \? \{ kind: 'done', \.\.\.initialResult \} : \{ kind: 'idle' \}\)/)
   assert.match(action, /phase\.kind === 'done' \? t\('brew\.liveTds\.measureAgain'\)/)
-  assert.match(action, /phase\.kind === 'done' && <section className="live-tds-result"[\s\S]*<BrewingControlChart/)
+  assert.match(action, /phase\.kind === 'done' && <BrewingChartResult/)
+  assert.match(result, /<section className=\{rootClassName\}[\s\S]*<BrewingControlChart/)
 })
 
 test('saved annotations become a current BCC point using the §4.4 golden values', () => {

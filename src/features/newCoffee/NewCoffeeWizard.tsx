@@ -10,10 +10,11 @@ import type { DecaidProfileRecord, ShotRecord, ShotStateEvent } from '../../api/
 import type { BrewProfile } from '../../domain/brewing.ts'
 import { DEFAULT_GRINDER_OFFSET, formatGrinderSetting, ringToWeber, weberToRing } from '../../domain/grinder.ts'
 import {
-  correctionStep, extractionYield, GO_NUTS_REFERENCE, plateauFlow, roastAgeDays, SEED_TRIAGE_FACTORS,
+  correctionStep, GO_NUTS_REFERENCE, plateauFlow, roastAgeDays, SEED_TRIAGE_FACTORS,
   startEstimate, type Correction, type StartEstimate, type StartTermId, type Taste, type TriageFactors,
 } from '../../domain/newCoffeeFormula.ts'
 import { grinderReadout } from '../brew/grinderReadout.ts'
+import { BrewingChartResult } from '../brew/BrewingChartResult.tsx'
 import { useBestpressoPreferences } from '../settings/bestpressoPreferences.ts'
 import { formatDecimal, localizeDecimalText, t, type MessageKey } from '../../i18n/index.ts'
 import {
@@ -27,9 +28,10 @@ import { suggestedBaseProfile } from './newCoffeeWorkflow.ts'
 import { PROCESSING_CODES, ROAST_GRADE_CODES, WIZARD_STEPS, initialWizardState, newCoffeeReducer, roastAgeInputFromBean, type BeanDraft, type ProcessingCode, type RoastGradeCode, type WizardState } from './newCoffeeState.ts'
 import { beanDraftIsComplete } from './newCoffeeBean.ts'
 import {
-  beverageWeightFromShot, flowSamplesFromShot, kaffeeRingTicks, shotDurationSeconds, shotGrinderRing, shotGrinderRingMismatch,
+  beverageWeightFromShot, doseWeightFromShot, flowSamplesFromShot, kaffeeRingTicks, shotDurationSeconds, shotGrinderRing, shotGrinderRingMismatch,
   shotIdFromStateEvent, shotIsBeforeStart, shotRanDifferentProfile,
 } from './newCoffeeShot.ts'
+import { measurementChartPoint, measurementExtractionYield } from './newCoffeeMeasurement.ts'
 import type { Grinder } from './newCoffeeTypes.ts'
 import './newCoffeeWizard.css'
 
@@ -196,7 +198,7 @@ export function NewCoffeeWizard({ allProfiles, favoriteProfileSlots, onSetFavori
     dispatch({
       type: 'patchMeasurement',
       patch: {
-        shotId: shot.id, plateauFlow: flow, timeSeconds: shotDurationSeconds(shot), yieldGrams: beverageWeightFromShot(shot), saved: false,
+        shotId: shot.id, plateauFlow: flow, timeSeconds: shotDurationSeconds(shot), doseGrams: doseWeightFromShot(shot), yieldGrams: beverageWeightFromShot(shot), saved: false,
         shotGrinderRing: shotGrinderRing(shot), shotTimestamp: shot.timestamp, shotProfileTitle: shot.workflow?.profile?.title,
       },
     })
@@ -217,10 +219,10 @@ export function NewCoffeeWizard({ allProfiles, favoriteProfileSlots, onSetFavori
   }, [state.step])
 
   useEffect(() => {
-    if (state.measurement.tds === undefined) return
-    dispatch({ type: 'patchMeasurement', patch: { ey: extractionYield(state.measurement.tds, state.measurement.yieldGrams ?? state.base.targetYield, state.base.dose) } })
+    const ey = measurementExtractionYield(state.measurement, { doseG: state.base.dose, beverageG: state.base.targetYield })
+    dispatch({ type: 'patchMeasurement', patch: { ey } })
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [state.measurement.tds, state.measurement.yieldGrams, state.base.dose])
+  }, [state.measurement.tds, state.measurement.doseGrams, state.measurement.yieldGrams, state.base.dose, state.base.targetYield])
 
   const measureTdsNow = () => run(async () => {
     const tds = await measureTds()
@@ -484,6 +486,7 @@ function MeasureStep({ draft, onLoadLatest, onMeasureTds, onToggleTaste, onPatch
   onLoadLatest: () => void; onMeasureTds: () => void; onToggleTaste: (taste: Taste) => void
   onPatch: (patch: Partial<WizardState['measurement']>) => void; busy: boolean; warnings: readonly string[]
 }) {
+  const chartPoint = measurementChartPoint(draft)
   return <section className="nc-panel">
     <h2>{t('newCoffee.step.measure')}</h2>
     <button className="nc-button" type="button" disabled={busy} onClick={onLoadLatest}>{t('newCoffee.measure.loadLatest')}</button>
@@ -506,6 +509,8 @@ function MeasureStep({ draft, onLoadLatest, onMeasureTds, onToggleTaste, onPatch
       <div className="nc-field"><label>{t('newCoffee.measure.ey')}<input type="text" readOnly value={draft.ey !== undefined ? localizeDecimalText(String(draft.ey)) : '—'} /></label></div>
     </div>
     <button className="nc-button" type="button" disabled={busy} onClick={onMeasureTds}>{t('newCoffee.measure.measureTds')}</button>
+    {chartPoint && <BrewingChartResult className="nc-chart-result" pointId={chartPoint.id} tds={chartPoint.tdsPercent} ey={chartPoint.eyPercent} />}
+    {draft.tds !== undefined && draft.ey === undefined && <p className="nc-hint">{t('brew.bcc.state.unavailableMissingDoseYield')}</p>}
     {/* Just the section title (device test finding 11): the dose shown here previously ("Geschmack ·
         18 g") described the dose, not the taste, and had no bearing on picking a taste. */}
     <p className="nc-hint">{t('newCoffee.measure.tasteTitle')}</p>

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import type { ShotRecord } from '../src/api/decaid/types.ts'
 import {
-  beverageWeightFromShot, buildShotUpdatePayload, flowSamplesFromShot, kaffeeRingTicks,
+  beverageWeightFromShot, buildShotUpdatePayload, doseWeightFromShot, flowSamplesFromShot, kaffeeRingTicks,
   mapTastesToGeschmack, shotDurationSeconds, shotGrinderRing, shotGrinderRingMismatch, shotIdFromStateEvent,
   shotIsBeforeStart, shotRanDifferentProfile, tasteNoteText,
 } from '../src/features/newCoffee/newCoffeeShot.ts'
@@ -25,6 +25,12 @@ test('beverage weight only comes from a positive actualYield', () => {
   assert.equal(beverageWeightFromShot({ annotations: { actualYield: 0 } }), undefined)
   assert.equal(beverageWeightFromShot({ annotations: null }), undefined)
   assert.equal(beverageWeightFromShot({}), undefined)
+})
+
+test('dose weight only comes from a positive actualDoseWeight', () => {
+  assert.equal(doseWeightFromShot({ annotations: { actualDoseWeight: 18 } }), 18)
+  assert.equal(doseWeightFromShot({ annotations: { actualDoseWeight: 0 } }), undefined)
+  assert.equal(doseWeightFromShot({ annotations: null }), undefined)
 })
 
 test('shot duration spans the first to the last measurement timestamp', () => {

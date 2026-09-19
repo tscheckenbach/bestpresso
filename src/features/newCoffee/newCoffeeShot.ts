@@ -22,6 +22,11 @@ export function beverageWeightFromShot(shot: Pick<ShotRecord, 'annotations'>): n
   return typeof value === 'number' && Number.isFinite(value) && value > 0 ? value : undefined
 }
 
+export function doseWeightFromShot(shot: Pick<ShotRecord, 'annotations'>): number | undefined {
+  const value = shot.annotations?.actualDoseWeight
+  return typeof value === 'number' && Number.isFinite(value) && value > 0 ? value : undefined
+}
+
 export function shotDurationSeconds(shot: Pick<ShotRecord, 'measurements'>): number | undefined {
   const timestamps = (shot.measurements ?? [])
     .map((measurement) => measurement.machine?.timestamp ? Date.parse(measurement.machine.timestamp) : Number.NaN)

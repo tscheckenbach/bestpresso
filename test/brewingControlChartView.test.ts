@@ -5,6 +5,7 @@ import test from 'node:test'
 const component = readFileSync(new URL('../src/features/brew/BrewingControlChart.tsx', import.meta.url), 'utf8')
 const styles = readFileSync(new URL('../src/features/brew/BrewingControlChart.css', import.meta.url), 'utf8')
 const liveAction = readFileSync(new URL('../src/features/brew/LiveTdsAction.tsx', import.meta.url), 'utf8')
+const result = readFileSync(new URL('../src/features/brew/BrewingChartResult.tsx', import.meta.url), 'utf8')
 const preferences = readFileSync(new URL('../src/features/settings/bestpressoPreferences.ts', import.meta.url), 'utf8')
 
 test('BrewingControlChart exposes the reusable point, mode and class contract', () => {
@@ -50,10 +51,10 @@ test('the mode switch is touch-sized and persists through Bestpresso preferences
 })
 
 test('the live result appears only after a successful save and keeps measurement errors outside it', () => {
-  assert.match(liveAction, /phase\.kind === 'done' && <section className="live-tds-result"/)
-  assert.match(liveAction, /<BrewingControlChart[\s\S]*current: true[\s\S]*mode=\{preferences\.brewingChartMode\}/)
-  assert.match(liveAction, /updatePreferences\(\{ brewingChartMode \}\)/)
-  assert.match(liveAction, /phase\.ey === undefined[\s\S]*brew\.bcc\.state\.unavailableMissingDoseYield/)
+  assert.match(liveAction, /phase\.kind === 'done' && <BrewingChartResult pointId=\{shotId\} tds=\{phase\.tds\} ey=\{phase\.ey\}/)
+  assert.match(result, /<BrewingControlChart[\s\S]*current: true[\s\S]*mode=\{preferences\.brewingChartMode\}/)
+  assert.match(result, /updatePreferences\(\{ brewingChartMode \}\)/)
+  assert.match(result, /ey === undefined[\s\S]*brew\.bcc\.state\.unavailableMissingDoseYield/)
   assert.match(liveAction, /phase\.kind === 'error'[\s\S]*system-message--error/)
 })
 

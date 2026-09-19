@@ -7,6 +7,30 @@ import { readFileSync } from 'node:fs'
 import test from 'node:test'
 
 const wizard = readFileSync(new URL('../src/features/newCoffee/NewCoffeeWizard.tsx', import.meta.url), 'utf8')
+const liveTdsAction = readFileSync(new URL('../src/features/brew/LiveTdsAction.tsx', import.meta.url), 'utf8')
+const chartResult = readFileSync(new URL('../src/features/brew/BrewingChartResult.tsx', import.meta.url), 'utf8')
+const measurement = readFileSync(new URL('../src/features/newCoffee/newCoffeeMeasurement.ts', import.meta.url), 'utf8')
+
+test('MeasureStep and LiveTdsAction render the same P2 result surface with the shared preference switch', () => {
+  const measureStep = wizard.slice(wizard.indexOf('function MeasureStep'), wizard.indexOf('function CorrectionStep'))
+  assert.match(measureStep, /const chartPoint = measurementChartPoint\(draft\)/)
+  assert.match(measureStep, /chartPoint && <BrewingChartResult className="nc-chart-result"/)
+  assert.match(liveTdsAction, /phase\.kind === 'done' && <BrewingChartResult pointId=\{shotId\}/)
+  assert.match(chartResult, /<BrewingControlChart/)
+  assert.match(chartResult, /current: true/)
+  assert.match(chartResult, /mode=\{preferences\.brewingChartMode\}/)
+  assert.match(chartResult, /updatePreferences\(\{ brewingChartMode \}\)/)
+  assert.doesNotMatch(chartResult, /saveMeasurementToShot|fetch\(/, 'rendering or switching the chart never writes shot data')
+})
+
+test('the chart requires TDS plus the already-derived EY and the wizard does not calculate EY in MeasureStep', () => {
+  assert.match(measurement, /if \(tds === undefined \|\| ey === undefined\) return undefined/)
+  assert.match(wizard, /measurementExtractionYield\(state\.measurement, \{ doseG: state\.base\.dose, beverageG: state\.base\.targetYield \}\)/)
+  assert.match(wizard, /\[state\.measurement\.tds, state\.measurement\.doseGrams, state\.measurement\.yieldGrams, state\.base\.dose, state\.base\.targetYield\]/)
+  const measureStep = wizard.slice(wizard.indexOf('function MeasureStep'), wizard.indexOf('function CorrectionStep'))
+  assert.doesNotMatch(measureStep, /extractionYield/)
+  assert.match(measureStep, /draft\.tds !== undefined && draft\.ey === undefined[\s\S]*brew\.bcc\.state\.unavailableMissingDoseYield/)
+})
 
 test('the big Weber readout is localized in both the start and the correction step (device test finding 2)', () => {
   assert.match(wizard, /<strong>\{localizeDecimalText\(readout\.value\)\}<\/strong>/)

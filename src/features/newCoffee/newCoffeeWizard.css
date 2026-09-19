@@ -65,6 +65,13 @@
 .nc-metric-grid label { font-size: 11px; color: var(--nc-muted); }
 .nc-metric-grid strong { font-size: 20px; font-variant-numeric: tabular-nums; }
 
+/* The shared P2 result surface is an overlay in the live window and an in-flow, scrollable block here. */
+.nc-chart-result.live-tds-result {
+  position: static; inset: auto; z-index: auto; width: 100%; margin: 16px 0; padding: 12px 16px;
+  overflow: visible; transform: none;
+}
+.nc-chart-result .brewing-control-chart { --bcc-chart-size: min(328px, calc(100vw - 96px)); }
+
 .nc-footer { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 26px; border-top: 1px solid var(--nc-line); flex-shrink: 0; }
 .nc-footer-secondary { display: flex; gap: 10px; }
 .nc-footer-primary { display: flex; gap: 10px; }
