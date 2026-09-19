@@ -4810,5 +4810,9 @@
   "brew.bcc.history.unknownDate": {
     "source": "Unknown date",
     "translation": "Datum unbekannt"
+  },
+  "brew.profile.workflowOnly": {
+    "source": "Not in the library",
+    "translation": "Nicht in der Bibliothek"
   }
 }

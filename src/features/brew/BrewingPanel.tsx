@@ -14,6 +14,7 @@ import { grinderReadout } from './grinderReadout.ts'
 import { ProfileTargetChart } from './ProfileTargetChart'
 import { createFramePublisher, profileCardMotion, profileCardPosition, projectedProfileSteps, wrappedProfileOffset } from './profileCarouselMotion'
 import { useBestpressoPreferences } from '../settings/bestpressoPreferences'
+import { WorkflowOnlyBadge } from './WorkflowOnlyBadge.tsx'
 
 /** Ring presets on the EG-1 that make sense for espresso; the Weber tab shows the same points offset. */
 const GRIND_RING_PRESETS = [0.8, 0.9, 1.0, 1.1, 1.2]
@@ -265,7 +266,7 @@ function BrewingPanelComponent({ profiles, activeProfileId, settingsDisabled, de
             ? t('brew.panel.profileAriaLabelSelected', { name: profile.name })
             : t('brew.panel.profileAriaLabel', { name: profile.name })
         return <button key={profile.id} className={`profile-card profile-card--free profile-card--${position}`} style={style} type="button" data-profile-id={profile.id} onClick={() => { if (suppressClick.current) { suppressClick.current = false; return } void selectIndex(index) }} aria-current={index === activeIndex ? 'true' : undefined} aria-label={profileAriaLabel}>
-          <h1>{profile.name}</h1>
+          <h1>{profile.name}<WorkflowOnlyBadge profileId={profile.id} /></h1>
           {graphVisible && <ProfileTargetChart profileName={profile.name} points={profile.targetPoints} />}
         </button>
       })}

@@ -240,10 +240,11 @@ test('M4: hot-water targets are only written on a user edit, never reconciled in
   assert.match(brewingSource, /isHotWater \? hotWaterSettings\.save\(update\.patch\)/)
 })
 
-test('M7: booting the skin never rewrites the workflow', () => {
+test('M7: boot writes are isolated behind the cleaning-only durable restore decision', () => {
   // Boot = initial load until the machine snapshot subscription starts.
   assert.notEqual(bootSource.length, 0)
-  assert.doesNotMatch(bootSource, /updateWorkflow|setMachineProfile|updateProfile|setSharedSetting/)
+  assert.match(bootSource, /void bootCleaningRestore\(\{ getWorkflow, updateWorkflow, setMachineProfile,/)
+  assert.doesNotMatch(bootSource, /updateProfile|setSharedSetting/)
   assert.doesNotMatch(bootSource, /workflowValuesForProfile|profileTargetNeedsWorkflowSync|rememberedProfileId/)
   assert.match(bootSource, /const activeProfile = activeProfileForWorkflow\(domainProfiles, records, workflow\)/)
 })

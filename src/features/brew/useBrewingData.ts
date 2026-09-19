@@ -25,6 +25,7 @@ import type { AvailableScale, BrewProfile, BrewingScreenModel, DataConnection, E
 import { brewingFixture, demoLiveBrewFixture } from '../../fixtures/brewingFixture'
 import { scaleFixtureForKey } from '../../fixtures/scaleFixtures'
 import { cleaningRestorePatch, isCleaningSequenceRun, prepareCleaningProfileForEspressoStart, profileForCleaningShortcut } from '../cleaning/cleaningSequence'
+import { bootCleaningRestore, clearCleaningRestore, saveCleaningRestore } from '../cleaning/cleaningRestoreStore.ts'
 import { observePostShotWeight, reconciledShotPoints, reconciledShotYield, type YieldFinalizationState } from '../history/shotYieldFinalization'
 import { LAST_SELECTED_PROFILE_LOCAL_KEY, LAST_SELECTED_PROFILE_SHARED_KEY, normalizeRememberedProfileId, resolveRememberedProfileId } from '../profiles/profileSelectionPersistence'
 import { profileAuthorForAccount } from '../profiles/profileAuthor'
@@ -573,6 +574,7 @@ export function useBrewingData() {
           Promise.resolve().then(async () => {
             if (restorePatch.profile) await setMachineProfile(restorePatch.profile)
             const workflow = await updateWorkflow(restorePatch)
+            void clearCleaningRestore()
             if (disposed) return
             cleaningRestoreWorkflow.current = null
             setModel((current) => applyWorkflow(current, workflow, profileRecords.current, favoriteAssignments.current, retainedAdHocProfileId.current))
@@ -720,6 +722,7 @@ export function useBrewingData() {
           previousShot: fixtureShot,
         }))
       })
+      .finally(() => { if (!disposed) void bootCleaningRestore({ getWorkflow, updateWorkflow, setMachineProfile, onRestoreReady: (patch) => { cleaningRestoreWorkflow.current = patch }, onRestored: (restoredWorkflow) => { cleaningRestoreWorkflow.current = null; if (!disposed) setModel((current) => applyWorkflow(current, restoredWorkflow, profileRecords.current, favoriteAssignments.current, retainedAdHocProfileId.current)) } }) })
 
     const shotSettings = subscribe<HotWaterShotSettings>('/machine/shotSettings', (frame) => {
       if (disposed) return
@@ -1163,7 +1166,7 @@ export function useBrewingData() {
     setCleaningPreparedProfileId(null)
     showMachineActionError(null)
     try {
-      if (!cleaningRestoreWorkflow.current) cleaningRestoreWorkflow.current = cleaningRestorePatch(await getWorkflow())
+      if (!cleaningRestoreWorkflow.current) void saveCleaningRestore(cleaningRestoreWorkflow.current = cleaningRestorePatch(await getWorkflow()))
       const selectionPatch = workflowValuesForProfile(record, profile).patch
       const executionProfile = profileForCleaningShortcut(selectionPatch.profile ?? record.profile)
       await prepareCleaningProfileForEspressoStart(executionProfile, {
@@ -1181,6 +1184,7 @@ export function useBrewingData() {
         try {
           if (restorePatch.profile) await setMachineProfile(restorePatch.profile)
           await updateWorkflow(restorePatch)
+          void clearCleaningRestore()
         } catch {
           // The original profile remains the desired recovery target in Decaid.
         }
@@ -1208,6 +1212,7 @@ export function useBrewingData() {
     try {
       if (restorePatch.profile) await setMachineProfile(restorePatch.profile)
       const workflow = await updateWorkflow(restorePatch)
+      void clearCleaningRestore()
       cleaningRestoreWorkflow.current = null
       pendingCleaningSequence.current = null
       setCleaningPreparedProfileId(null)

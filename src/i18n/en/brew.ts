@@ -31,6 +31,7 @@ export const brewEn = {
   'brew.panel.profileAriaLabel': '{name}',
   'brew.panel.profileAriaLabelSelected': '{name}, selected',
   'brew.panel.profileAriaLabelSelectedDemo': '{name}, selected, hold to run a demo pull',
+  'brew.profile.workflowOnly': 'Not in the library',
 
   // ChartLegend.tsx
   'brew.chart.legend.ariaLabel': 'Chart legend',
