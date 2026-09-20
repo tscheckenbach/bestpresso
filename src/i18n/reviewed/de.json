@@ -4140,24 +4140,20 @@
     "translation": "TDS {tds} % – wird am Bezug gespeichert …"
   },
   "brew.liveTds.error.sensorNotFound": {
-    "source": "R2 not found. Switch it on and keep it close to the tablet, then try again.",
-    "translation": "R2 nicht gefunden. Schalte ihn ein, leg ihn nah ans Tablet und versuch es erneut."
+    "source": "TDS-01 · R2 not found. Switch it on, keep it close to the tablet and try again.",
+    "translation": "TDS-01 · R2 nicht gefunden. Schalte ihn ein, leg ihn nah ans Tablet und versuch es erneut."
   },
   "brew.liveTds.error.sensorNoTds": {
-    "source": "The R2 returned no TDS value. Check the sample and try again.",
-    "translation": "Der R2 hat keinen TDS-Wert geliefert. Prüf die Probe und versuch es erneut."
-  },
-  "brew.liveTds.error.measureFailed": {
-    "source": "TDS measurement failed ({detail}).",
-    "translation": "TDS-Messung fehlgeschlagen ({detail})."
+    "source": "TDS-05 · No valid TDS value from the R2 ({detail}). Apply the sample again and measure once more.",
+    "translation": "TDS-05 · Kein gültiger TDS-Wert vom R2 ({detail}). Probe neu auftragen und erneut messen."
   },
   "brew.liveTds.error.saveFailed": {
-    "source": "TDS could not be saved to this pull ({detail}). Try again saves the same value.",
-    "translation": "TDS konnte nicht am Bezug gespeichert werden ({detail}). „Erneut versuchen“ speichert denselben Wert."
+    "source": "TDS-06 · TDS could not be saved to this pull ({detail}). \"Try again\" saves the same value.",
+    "translation": "TDS-06 · TDS konnte nicht am Bezug gespeichert werden ({detail}). „Erneut versuchen“ speichert denselben Wert."
   },
   "brew.liveTds.error.shotMismatch": {
-    "source": "Decaid returned a different pull. Nothing was saved.",
-    "translation": "Decaid hat einen anderen Bezug geliefert. Nichts gespeichert."
+    "source": "TDS-07 · Decaid returned a different pull. Nothing was saved. Close the window and rate the pull from the history.",
+    "translation": "TDS-07 · Decaid hat einen anderen Bezug geliefert. Nichts gespeichert. Fenster schließen und den Bezug aus der Historie bewerten."
   },
   "brew.bcc.title": {
     "source": "Brewing control chart",
@@ -4814,5 +4810,33 @@
   "brew.profile.workflowOnly": {
     "source": "Not in the library",
     "translation": "Nicht in der Bibliothek"
+  },
+  "brew.liveTds.reconnecting": {
+    "source": "R2 reconnecting… (attempt {attempt}/{attempts})",
+    "translation": "R2 verbindet neu … (Versuch {attempt}/{attempts})"
+  },
+  "brew.liveTds.r2.noLiquid": {
+    "source": "no liquid on the lens",
+    "translation": "keine Flüssigkeit auf der Linse"
+  },
+  "brew.liveTds.r2.beyondRange": {
+    "source": "reading beyond the measuring range",
+    "translation": "Wert außerhalb des Messbereichs"
+  },
+  "brew.liveTds.error.sensorDisconnected": {
+    "source": "TDS-02 · Lost the connection to the R2. Wait for it to reconnect, then try again.",
+    "translation": "TDS-02 · Verbindung zum R2 abgerissen. Warte, bis er wieder verbunden ist, und versuch es erneut."
+  },
+  "brew.liveTds.error.measureRejected": {
+    "source": "TDS-03 · The R2 reports an error: {detail}. Check the sample, wipe the lens dry, try again.",
+    "translation": "TDS-03 · R2 meldet Fehler: {detail}. Probe prüfen, Linse trocken wischen, erneut versuchen."
+  },
+  "brew.liveTds.error.measureTimeout": {
+    "source": "TDS-04 · The R2 did not answer in time. Give it a moment or restart it, then try again.",
+    "translation": "TDS-04 · Der R2 hat nicht rechtzeitig geantwortet. Gib ihm etwas Zeit oder starte ihn neu, dann erneut versuchen."
+  },
+  "brew.liveTds.error.unknown": {
+    "source": "TDS-08 · Unknown error during the TDS measurement ({detail}). Try again; if it persists, restart the R2.",
+    "translation": "TDS-08 · Unbekannter Fehler bei der TDS-Messung ({detail}). Erneut versuchen; bleibt es dabei, den R2 neu starten."
   }
 }

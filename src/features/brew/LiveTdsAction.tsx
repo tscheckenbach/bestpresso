@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
 import { formatDecimal, t } from '../../i18n/index.ts'
 import { BrewingChartResult } from './BrewingChartResult.tsx'
-import { LiveTdsError, measureLiveTds, saveLiveTds, type LiveTdsErrorCode } from './liveTds.ts'
+import { LIVE_TDS_R2_ERROR_KEYS, LiveTdsAborted, LiveTdsError, measureLiveTds, saveLiveTds, type LiveTdsErrorCode } from './liveTds.ts'
 
 type LiveTdsPhase =
   | { kind: 'idle' }
-  | { kind: 'measuring' }
+  | { kind: 'measuring'; retry?: { attempt: number; attempts: number } }
   | { kind: 'saving'; tds: number }
   | { kind: 'done'; tds: number; ey?: number }
   | { kind: 'error'; code: LiveTdsErrorCode; detail?: string; tds?: number }
@@ -20,13 +20,23 @@ interface LiveTdsActionProps {
   onSaved?: (result: { tds: number; ey?: number }) => void
 }
 
+/** `no_liquid`/`beyond_range` are the R2's own error packet codes - show them in words, not as raw ids. */
+const detailText = (detail?: string) => {
+  const key = detail === undefined ? undefined : LIVE_TDS_R2_ERROR_KEYS[detail]
+  return key ? t(key) : detail ?? '—'
+}
+
+/** Every line starts with the code (TDS-01 … TDS-08) and ends in one concrete thing Tobs can do. */
 const errorText = (code: LiveTdsErrorCode, detail?: string) => {
   switch (code) {
     case 'sensorNotFound': return t('brew.liveTds.error.sensorNotFound')
-    case 'sensorNoTds': return t('brew.liveTds.error.sensorNoTds')
+    case 'sensorDisconnected': return t('brew.liveTds.error.sensorDisconnected')
+    case 'measureRejected': return t('brew.liveTds.error.measureRejected', { detail: detailText(detail) })
+    case 'measureTimeout': return t('brew.liveTds.error.measureTimeout')
+    case 'sensorNoTds': return t('brew.liveTds.error.sensorNoTds', { detail: detailText(detail) })
     case 'shotMismatch': return t('brew.liveTds.error.shotMismatch')
-    case 'saveFailed': return t('brew.liveTds.error.saveFailed', { detail: detail ?? '—' })
-    default: return t('brew.liveTds.error.measureFailed', { detail: detail ?? '—' })
+    case 'saveFailed': return t('brew.liveTds.error.saveFailed', { detail: detailText(detail) })
+    default: return t('brew.liveTds.error.unknown', { detail: detailText(detail) })
   }
 }
 
@@ -62,9 +72,14 @@ export function LiveTdsAction({ shotId, fallbackYield, initialResult, onSaved }:
     setPhase({ kind: 'measuring' })
     let tds: number
     try {
-      tds = await measureLiveTds()
+      tds = await measureLiveTds({
+        isActive: () => mounted.current,
+        onRetry: (retry) => { if (mounted.current) setPhase({ kind: 'measuring', retry }) },
+      })
     } catch (error) {
-      const failure = error instanceof LiveTdsError ? error : new LiveTdsError('measureFailed')
+      // Closing during a measurement or during the reconnect wait abandons everything silently.
+      if (error instanceof LiveTdsAborted) return
+      const failure = error instanceof LiveTdsError ? error : new LiveTdsError('unknown')
       if (mounted.current) setPhase({ kind: 'error', code: failure.code, detail: failure.detail })
       return
     }
@@ -84,7 +99,9 @@ export function LiveTdsAction({ shotId, fallbackYield, initialResult, onSaved }:
 
   return <>
     {(busy || phase.kind === 'error') && <div className="system-messages">
-      {busy && <div className="system-message system-message--saving" role="status">{phase.kind === 'measuring' ? t('brew.liveTds.measuringStatus') : t('brew.liveTds.savingStatus', { tds: formatDecimal(phase.tds, 2) })}</div>}
+      {busy && <div className="system-message system-message--saving" role="status">{phase.kind === 'measuring'
+        ? phase.retry ? t('brew.liveTds.reconnecting', { attempt: String(phase.retry.attempt), attempts: String(phase.retry.attempts) }) : t('brew.liveTds.measuringStatus')
+        : t('brew.liveTds.savingStatus', { tds: formatDecimal(phase.tds, 2) })}</div>}
       {phase.kind === 'error' && <div className="system-message system-message--error" role="alert">{errorText(phase.code, phase.detail)}</div>}
     </div>}
     {phase.kind === 'done' && <BrewingChartResult pointId={shotId} tds={phase.tds} ey={phase.ey} />}

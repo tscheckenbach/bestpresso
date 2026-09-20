@@ -64,11 +64,12 @@ test('result text uses the decimal comma in German', () => {
   }
 })
 
+// Full code table and the classification rules: liveTdsErrorCodes.test.ts.
 test('measure errors map onto translated codes', () => {
   assert.equal(liveTdsMeasureError(new SensorNotFoundError()).code, 'sensorNotFound')
   assert.equal(liveTdsMeasureError(new Error('sensorNoTds')).code, 'sensorNoTds')
   const other = liveTdsMeasureError(new Error('socket closed'))
-  assert.equal(other.code, 'measureFailed')
+  assert.equal(other.code, 'unknown')
   assert.equal(other.detail, 'socket closed')
 })
 
@@ -113,7 +114,7 @@ async function withFetch<T>(fixture: ReturnType<typeof fakeDecaid>, run: () => P
 test('measure then save writes exactly the finished shot, nothing else', async () => {
   const fixture = fakeDecaid()
   const result = await withFetch(fixture, async () => {
-    const tds = await measureLiveTds()
+    const tds = await measureLiveTds({ log: () => {} })
     return saveLiveTds('shot-1', tds, 30, () => new Date('2026-09-18T19:00:00Z'))
   })
   assert.deepEqual(result, { tds: 9.5, ey: 19 })
@@ -127,13 +128,15 @@ test('measure then save writes exactly the finished shot, nothing else', async (
 
 test('R2 missing: one scan, one retry, then a sensorNotFound error and no shot write', async () => {
   const fixture = fakeDecaid({ sensors: [] })
-  await assert.rejects(withFetch(fixture, () => measureLiveTds()), (error: unknown) => error instanceof LiveTdsError && error.code === 'sensorNotFound')
-  assert.deepEqual(fixture.calls.map((c) => `${c.method} ${c.path}`), ['GET /sensors', 'GET /devices/scan', 'GET /sensors'])
+  await assert.rejects(withFetch(fixture, () => measureLiveTds({ log: () => {} })), (error: unknown) => error instanceof LiveTdsError && error.code === 'sensorNotFound')
+  // The last `GET /sensors` is the presence probe that tells TDS-01 (never there) from TDS-02 (dropped);
+  // a missing R2 is not repeated automatically.
+  assert.deepEqual(fixture.calls.map((c) => `${c.method} ${c.path}`), ['GET /sensors', 'GET /devices/scan', 'GET /sensors', 'GET /sensors'])
 })
 
 test('R2 result without a TDS field is reported, not stored', async () => {
   const fixture = fakeDecaid({ execute: [{ status: 200, body: { result: { temperature: 30 } } }] })
-  await assert.rejects(withFetch(fixture, () => measureLiveTds()), (error: unknown) => error instanceof LiveTdsError && error.code === 'sensorNoTds')
+  await assert.rejects(withFetch(fixture, () => measureLiveTds({ log: () => {} })), (error: unknown) => error instanceof LiveTdsError && error.code === 'sensorNoTds')
   assert.ok(!fixture.calls.some((c) => c.method === 'PUT'))
 })
 
@@ -177,8 +180,15 @@ test('the shot id and stored TDS reach the window only for the session they belo
 })
 
 test('closing during the measurement writes nothing and sets no state afterwards', () => {
-  assert.match(action, /tds = await measureLiveTds\(\)[\s\S]*if \(!mounted\.current\) return\s*await save\(tds\)/)
+  assert.match(action, /tds = await measureLiveTds\(\{\s*isActive: \(\) => mounted\.current,/)
+  assert.match(action, /if \(error instanceof LiveTdsAborted\) return/)
+  assert.match(action, /if \(!mounted\.current\) return\s*await save\(tds\)/)
   assert.match(action, /return \(\) => \{ mounted\.current = false \}/)
+})
+
+test('the automatic repeat announces itself in the status line and only while the window is open', () => {
+  assert.match(action, /onRetry: \(retry\) => \{ if \(mounted\.current\) setPhase\(\{ kind: 'measuring', retry \}\) \}/)
+  assert.match(action, /phase\.retry \? t\('brew\.liveTds\.reconnecting', \{ attempt: String\(phase\.retry\.attempt\), attempts: String\(phase\.retry\.attempts\) \}\)/)
 })
 
 test('the TDS button keeps a fixed minimum width so the header metrics do not shift between labels', () => {
