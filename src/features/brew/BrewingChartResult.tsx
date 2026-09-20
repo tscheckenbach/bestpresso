@@ -3,6 +3,7 @@ import type { ShotRecord } from '../../api/decaid/types.ts'
 import { activeLanguage, dateFormatter, plural, t } from '../../i18n/index.ts'
 import { useBestpressoPreferences } from '../settings/bestpressoPreferences.ts'
 import { BrewingControlChart } from './BrewingControlChart.tsx'
+import { brewingChartHistoryComparisonText } from './brewingChartHistoryComparison.ts'
 import {
   calculateBrewRatio,
   formatBrewRatio,
@@ -54,6 +55,7 @@ export function BrewingChartResult({ pointId, tds, ey, currentShot, className }:
   const [selection, setSelection] = useState<{ pointId: string; selectedId: string } | undefined>()
   const selectedId = selection?.pointId === pointId ? selection.selectedId : undefined
   const selectedPoint = history.points.find(point => point.id === selectedId)
+  const latestPoint = history.points.length > 0 ? history.points[history.points.length - 1] : undefined
   const currentPoint: BrewingControlPoint | undefined = ey === undefined
     ? undefined
     : { id: pointId, tdsPercent: tds, eyPercent: ey, current: true }
@@ -70,7 +72,7 @@ export function BrewingChartResult({ pointId, tds, ey, currentShot, className }:
     />
     <div className="brewing-chart-history" aria-live="polite">
       <p className="brewing-chart-history__values">
-        {selectedPoint ? historyPointText(selectedPoint) : plural('brew.bcc.history.count', history.points.length)}
+        {selectedPoint ? historyPointText(selectedPoint) : latestPoint ? brewingChartHistoryComparisonText({ tdsPercent: tds, eyPercent: ey }, latestPoint, displayLocale()) : plural('brew.bcc.history.count', history.points.length)}
       </p>
       {history.status === 'loading' && <p className="brewing-chart-history__status">{t('brew.bcc.history.loading')}</p>}
       {history.status === 'error' && <p className="brewing-chart-history__status brewing-chart-history__error">{t('brew.bcc.history.error')}</p>}

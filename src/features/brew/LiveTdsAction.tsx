@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { formatDecimal, t } from '../../i18n/index.ts'
 import { BrewingChartResult } from './BrewingChartResult.tsx'
 import { LIVE_TDS_R2_ERROR_KEYS, LiveTdsAborted, LiveTdsError, measureLiveTds, saveLiveTds, type LiveTdsErrorCode } from './liveTds.ts'
+import { measuredTdsNoticeKey, scheduleLiveTdsNoticeHide } from './liveTdsNotice.ts'
 
 type LiveTdsPhase =
   | { kind: 'idle' }
@@ -48,13 +49,16 @@ const errorText = (code: LiveTdsErrorCode, detail?: string) => {
  */
 export function LiveTdsAction({ shotId, fallbackYield, initialResult, onSaved }: LiveTdsActionProps) {
   const [phase, setPhase] = useState<LiveTdsPhase>(() => initialResult ? { kind: 'done', ...initialResult } : { kind: 'idle' })
+  const [noticeVisible, setNoticeVisible] = useState(false)
   const mounted = useRef(true)
   useEffect(() => {
     mounted.current = true
     return () => { mounted.current = false }
   }, [])
+  useEffect(() => noticeVisible ? scheduleLiveTdsNoticeHide(() => setNoticeVisible(false)) : undefined, [noticeVisible])
 
   const save = async (tds: number) => {
+    setNoticeVisible(false)
     setPhase({ kind: 'saving', tds })
     try {
       const result = await saveLiveTds(shotId, tds, fallbackYield)
@@ -64,11 +68,15 @@ export function LiveTdsAction({ shotId, fallbackYield, initialResult, onSaved }:
       }
     } catch (error) {
       const failure = error instanceof LiveTdsError ? error : new LiveTdsError('saveFailed')
-      if (mounted.current) setPhase({ kind: 'error', code: failure.code, detail: failure.detail, tds })
+      if (mounted.current) {
+        setPhase({ kind: 'error', code: failure.code, detail: failure.detail, tds })
+        setNoticeVisible(true)
+      }
     }
   }
 
   const measure = async () => {
+    setNoticeVisible(false)
     setPhase({ kind: 'measuring' })
     let tds: number
     try {
@@ -80,7 +88,10 @@ export function LiveTdsAction({ shotId, fallbackYield, initialResult, onSaved }:
       // Closing during a measurement or during the reconnect wait abandons everything silently.
       if (error instanceof LiveTdsAborted) return
       const failure = error instanceof LiveTdsError ? error : new LiveTdsError('unknown')
-      if (mounted.current) setPhase({ kind: 'error', code: failure.code, detail: failure.detail })
+      if (mounted.current) {
+        setPhase({ kind: 'error', code: failure.code, detail: failure.detail })
+        setNoticeVisible(true)
+      }
       return
     }
     if (!mounted.current) return
@@ -88,6 +99,7 @@ export function LiveTdsAction({ shotId, fallbackYield, initialResult, onSaved }:
   }
 
   const busy = phase.kind === 'measuring' || phase.kind === 'saving'
+  const measuredErrorKey = phase.kind === 'error' && phase.tds !== undefined ? measuredTdsNoticeKey(phase.code) : undefined
   // A failed save keeps the measured value: "Erneut versuchen" then only repeats the write.
   const retrySaveOnly = phase.kind === 'error' && phase.tds !== undefined && phase.code !== 'shotMismatch'
   const onClick = () => { void (retrySaveOnly && phase.kind === 'error' && phase.tds !== undefined ? save(phase.tds) : measure()) }
@@ -98,12 +110,18 @@ export function LiveTdsAction({ shotId, fallbackYield, initialResult, onSaved }:
           : t('brew.liveTds.measure')
 
   return <>
-    {(busy || phase.kind === 'error') && <div className="system-messages">
+    {(busy || (phase.kind === 'error' && phase.tds === undefined && noticeVisible)) && <div className="system-messages">
       {busy && <div className="system-message system-message--saving" role="status">{phase.kind === 'measuring'
         ? phase.retry ? t('brew.liveTds.reconnecting', { attempt: String(phase.retry.attempt), attempts: String(phase.retry.attempts) }) : t('brew.liveTds.measuringStatus')
         : t('brew.liveTds.savingStatus', { tds: formatDecimal(phase.tds, 2) })}</div>}
-      {phase.kind === 'error' && <div className="system-message system-message--error" role="alert">{errorText(phase.code, phase.detail)}</div>}
+      {phase.kind === 'error' && phase.tds === undefined && noticeVisible && <div className="system-message system-message--error" role="alert">{errorText(phase.code, phase.detail)}</div>}
     </div>}
+    {phase.kind === 'error' && phase.tds !== undefined && <section className="live-tds-result live-tds-result--measured-error" aria-label={t('liveTdsNotice.measuredRegion')}>
+      <p className="live-tds-result__readout" role="status">{t('liveTdsNotice.measuredValue', { tds: formatDecimal(phase.tds, 2) })}</p>
+      {noticeVisible && <div className="system-messages live-tds-result__notices">
+        <div className="system-message system-message--error" role="alert">{measuredErrorKey ? t(measuredErrorKey) : errorText(phase.code, phase.detail)}</div>
+      </div>}
+    </section>}
     {phase.kind === 'done' && <BrewingChartResult pointId={shotId} tds={phase.tds} ey={phase.ey} />}
     <button className="live-pull-action live-pull-action--tds" type="button" disabled={busy} onClick={onClick} aria-label={t('brew.liveTds.ariaLabel')}>{label}</button>
   </>

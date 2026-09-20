@@ -60,8 +60,8 @@ test('the live result appears only after a successful save and keeps measurement
 })
 
 test('the live layout fits the short landscape viewport without covering its header actions', () => {
-  assert.match(styles, /\.live-tds-result \{[\s\S]*top:153px;[\s\S]*bottom:24px;/)
-  assert.match(styles, /@media\(max-height:700px\)[\s\S]*top:122px; bottom:16px;/)
+  assert.match(styles, /\.live-tds-result \{[\s\S]*top:var\(--live-tds-result-top,153px\);[\s\S]*bottom:24px;/)
+  assert.match(styles, /@media\(max-height:700px\)[\s\S]*--live-tds-result-top:122px; bottom:16px;/)
   assert.match(styles, /--bcc-chart-size:min\(312px,calc\(100vw - 72px\)\)/)
   assert.match(styles, /\.brewing-chart-history \{[^}]*min-height:44px;/)
 })
@@ -71,8 +71,9 @@ test('history points use pointer selection, a 44px target and update the fixed v
   assert.match(component, /onPointerUp=\{point\.current \? undefined : selectPoint\}/)
   assert.match(component, /brewing-control-chart__hit" cx=\{x\} cy=\{y\} r=\{29\}/)
   assert.match(styles, /brewing-control-chart__point--history \{ cursor:pointer; touch-action:manipulation;/)
-  assert.match(result, /selectedPoint \? historyPointText\(selectedPoint\) : plural\('brew\.bcc\.history\.count'/)
+  assert.match(result, /selectedPoint \? historyPointText\(selectedPoint\) : latestPoint \? brewingChartHistoryComparisonText/)
   assert.match(result, /formatExtractionYield[\s\S]*formatTds[\s\S]*formatWeight[\s\S]*formatBrewRatio/)
+  assert.match(styles, /\.brewing-chart-history__values \{[^}]*font-size:20px;[^}]*white-space:normal;/)
 })
 
 test('history is painted before the current red point and failure does not remove that point', () => {

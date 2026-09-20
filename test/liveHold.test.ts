@@ -83,6 +83,9 @@ test('all live-window hiding and overlay priority routes through the transition 
 test('the compact non-animated banner reserves room above the scrollable TDS result', () => {
   assert.match(styles, /\.live-hold-banner \{ max-height:68px;/)
   assert.match(styles, /\.live-brew-screen\.live-brew-screen--hold-notices \{ grid-template-rows:115px auto minmax\(0,1fr\) auto;/)
-  assert.match(styles, /\.live-brew-screen--hold-notices \.live-tds-result \{ top:221px;/)
+  assert.match(styles, /\.live-brew-screen--hold-notices \.live-tds-result \{ --live-tds-result-top:221px;/)
+  assert.match(styles, /@media\(max-height:700px\) \{[\s\S]*?\.live-brew-screen\.live-brew-screen--hold-notices \{ grid-template-rows:96px auto minmax\(0,1fr\) 128px; \}[\s\S]*?\.live-brew-screen--hold-notices \.live-tds-result \{ --live-tds-result-top:194px; \}[\s\S]*?\}/)
+  assert.doesNotMatch(styles, /^\.live-brew-screen\.live-brew-screen--hold-notices \{ grid-template-rows:96px/m)
+  assert.doesNotMatch(styles, /^\.live-brew-screen--hold-notices \.live-tds-result \{ --live-tds-result-top:194px;/m)
   assert.doesNotMatch(styles.slice(styles.indexOf('.live-hold-banner'), styles.indexOf('.live-shot-chart')), /animation:/)
 })

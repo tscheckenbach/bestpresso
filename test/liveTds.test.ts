@@ -195,4 +195,6 @@ test('the TDS button keeps a fixed minimum width so the header metrics do not sh
   const styles = readFileSync(new URL('../src/styles/index.css', import.meta.url), 'utf8')
   assert.match(styles, /\.live-pull-action--tds \{ min-width:220px;/)
   assert.match(styles, /@media\(max-width:600px\)\{[^\n]*\.live-pull-action--tds\{min-width:140px\}/)
+  assert.match(styles, /@media\(max-height:700px\) \{\s*\.live-pull-action--tds \{ min-width:140px; \}/)
+  assert.doesNotMatch(styles, /^\.live-pull-action--tds \{ min-width:140px; \}/m)
 })

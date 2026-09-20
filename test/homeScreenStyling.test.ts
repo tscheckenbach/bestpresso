@@ -38,7 +38,7 @@ test('uses weight 100 for home-screen numeric readouts in every card state', () 
 })
 
 test('defines reusable large, medium, and small metric typography', () => {
-  assert.match(styles, /--metric-label-color:#878787;/)
+  assert.match(styles, /--metric-label-color:#b5b5b5;/)
   assert.match(styles, /--metric-value-color:#f5f5f5;/)
   assert.match(styles, /--metric-label-size-large:14px; --metric-label-size-medium:14px; --metric-label-size-small:12px;/)
   assert.match(styles, /--metric-value-size-large:32px; --metric-value-size-medium:24px; --metric-value-size-small:17px;/)
@@ -146,7 +146,7 @@ test('keeps shot metrics and actions in a compact content-sized group', () => {
   assert.match(historyScreen, /className="live-pull-header__controls"/)
   assert.match(styles, /\.live-pull-header \{[^}]*grid-template-columns:minmax\(0,1fr\) max-content;/)
   assert.match(styles, /\.live-pull-header__controls \{[^}]*display:flex;[^}]*gap:clamp\(10px,1\.2vw,16px\);/)
-  assert.match(styles, /\.live-pull-header__actions \{[^}]*display:flex;[^}]*gap:10px;/)
+  assert.match(styles, /\.live-pull-header__actions \{[^}]*display:flex;[^}]*gap:24px;/)
   assert.doesNotMatch(styles, /\.live-pull-header \{[^}]*grid-template-columns:minmax\(0,1fr\) auto 118px;/)
 })
 

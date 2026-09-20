@@ -4838,5 +4838,25 @@
   "brew.liveTds.error.unknown": {
     "source": "TDS-08 · Unknown error during the TDS measurement ({detail}). Try again; if it persists, restart the R2.",
     "translation": "TDS-08 · Unbekannter Fehler bei der TDS-Messung ({detail}). Erneut versuchen; bleibt es dabei, den R2 neu starten."
+  },
+  "liveTdsNotice.measuredValue": {
+    "source": "TDS {tds} %",
+    "translation": "TDS {tds} %"
+  },
+  "liveTdsNotice.saveFailed": {
+    "source": "TDS-06 · Measured, not saved yet — “Try again” saves this value.",
+    "translation": "TDS-06 · Gemessen, noch nicht gespeichert — „Erneut versuchen“ speichert diesen Wert nach."
+  },
+  "liveTdsNotice.shotMismatch": {
+    "source": "TDS-07 · Measured, but can no longer be matched to this shot.",
+    "translation": "TDS-07 · Gemessen, diesem Bezug aber nicht mehr zuzuordnen."
+  },
+  "liveTdsNotice.historyComparison": {
+    "source": "Last shot · EXT {ext} % · TDS {tds} %",
+    "translation": "Letzter Bezug · EXT {ext} % · TDS {tds} %"
+  },
+  "liveTdsNotice.measuredRegion": {
+    "source": "Measured TDS value with a save error",
+    "translation": "Gemessener TDS-Wert mit Speicherfehler"
   }
 }
