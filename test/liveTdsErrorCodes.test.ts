@@ -16,8 +16,9 @@ import { en } from '../src/i18n/en/index.ts'
 import { loadLanguage, setActiveLanguage, t } from '../src/i18n/index.ts'
 import {
   classifyTdsError, isRetryableTdsError, LIVE_TDS_ERROR_IDS, LiveTdsAborted, LiveTdsError,
-  measureLiveTds, type LiveTdsDiagnostic, type LiveTdsErrorCode,
+  measureLiveTds, type LiveTdsDiagnostic, type LiveTdsErrorCode, type LiveTdsRetryInfo,
 } from '../src/features/brew/liveTds.ts'
+import { liveTdsRetryNotice } from '../src/features/brew/liveTdsRetryNotice.ts'
 import { NewCoffeeApiError } from '../src/features/newCoffee/newCoffeeApi.ts'
 import { SensorNotFoundError } from '../src/features/newCoffee/newCoffeeOrchestrator.ts'
 
@@ -155,8 +156,11 @@ test('a 500 with the R2 gone is repeated once the R2 is listed again — exactly
   })
   const clock = fakeClock()
   const diagnostics = collect()
-  const retries: Array<{ attempt: number; attempts: number }> = []
-  const tds = await withFetch(fixture, () => measureLiveTds({ ...clock, log: diagnostics.log, onRetry: (info) => retries.push(info) }))
+  const retries: LiveTdsRetryInfo[] = []
+  const tds = await withFetch(fixture, () => measureLiveTds({ ...clock, log: diagnostics.log, onRetry: (info) => {
+    assert.equal(fixture.calls[fixture.calls.length - 1], 'GET /sensors')
+    retries.push(info)
+  } }))
   assert.equal(tds, 13.58)
   assert.deepEqual(fixture.calls, [
     'GET /sensors', 'POST /sensors/F4:12:FA:CE:6A:96/execute',
@@ -165,7 +169,8 @@ test('a 500 with the R2 gone is repeated once the R2 is listed again — exactly
     'GET /sensors', 'POST /sensors/F4:12:FA:CE:6A:96/execute',
   ])
   assert.deepEqual(clock.log, [1000])
-  assert.deepEqual(retries, [{ attempt: 2, attempts: 3 }])
+  assert.deepEqual(retries, [{ attempt: 2, attempts: 3, reason: 'disconnected', code: 'sensorDisconnected', detail: 'Unsupported operation: Unsupported R2 command: kaputt' }])
+  assert.equal(liveTdsRetryNotice(retries[0]), 'R2 verbindet neu … (Versuch 2/3)')
   assert.equal(diagnostics.entries[0].code, 'sensorDisconnected')
   assert.equal(diagnostics.entries[0].sensorPresent, false)
   assert.equal(diagnostics.entries[0].httpStatus, 500)
@@ -203,6 +208,33 @@ test('three rejected measurements in a row end in TDS-03 with the device text, a
   assert.equal(diagnostics.entries[2].bodyExcerpt, 'no_liquid')
 })
 
+test('a present R2 plus HTTP 500 repeats the measurement with TDS-03, never reconnect wording', async () => {
+  const fixture = fakeDecaid({
+    sensors: [R2],
+    execute: [{ status: 500, body: UNSUPPORTED_BODY }, { status: 200, body: OK_BODY }],
+  })
+  const retries: LiveTdsRetryInfo[] = []
+  await withFetch(fixture, () => measureLiveTds({ ...fakeClock(), onRetry: info => {
+    assert.equal(fixture.calls[fixture.calls.length - 1], 'GET /sensors')
+    retries.push(info)
+  }, log: () => {} }))
+  assert.deepEqual(retries, [{ attempt: 2, attempts: 3, reason: 'rejected', code: 'measureRejected', detail: 'Unsupported operation: Unsupported R2 command: kaputt' }])
+  assert.equal(liveTdsRetryNotice(retries[0]), 'Messung wird wiederholt … (TDS-03; Versuch 2/3)')
+  assert.doesNotMatch(liveTdsRetryNotice(retries[0]), /verbindet neu/)
+})
+
+test('a timeout retry carries TDS-04 as its cause instead of reconnect wording', async () => {
+  const fixture = fakeDecaid({
+    sensors: [R2],
+    execute: [{ status: 500, body: TIMEOUT_BODY }, { status: 200, body: OK_BODY }],
+  })
+  const retries: LiveTdsRetryInfo[] = []
+  await withFetch(fixture, () => measureLiveTds({ ...fakeClock(), onRetry: info => retries.push(info), log: () => {} }))
+  assert.equal(retries[0].reason, 'timeout')
+  assert.equal(retries[0].code, 'measureTimeout')
+  assert.equal(liveTdsRetryNotice(retries[0]), 'Messung wird wiederholt … (TDS-04; Versuch 2/3)')
+})
+
 test('closing the window during the reconnect wait aborts: no second measurement, no write', async () => {
   const fixture = fakeDecaid({ sensors: [R2, []], execute: [{ status: 500, body: UNSUPPORTED_BODY }, { status: 200, body: OK_BODY }] })
   const clock = fakeClock()
@@ -227,6 +259,17 @@ test('a reading outside the plausible range is TDS-05, not a stored value', asyn
     (error: unknown) => error instanceof LiveTdsError && error.code === 'sensorNoTds' && error.detail === '91.4',
   )
   assert.ok(!fixture.calls.some((call) => call.startsWith('PUT')))
+})
+
+test('the 1.0 percent floor rejects a reading just below it and accepts one just above it', async () => {
+  const below = fakeDecaid({ sensors: [R2], execute: [{ status: 200, body: { status: 'ok', result: { reading: { tds: 0.99 } } } }] })
+  await assert.rejects(
+    withFetch(below, () => measureLiveTds({ ...fakeClock(), attempts: 1, log: () => {} })),
+    (error: unknown) => error instanceof LiveTdsError && error.code === 'sensorNoTds' && error.detail === '0.99',
+  )
+  const above = fakeDecaid({ sensors: [R2], execute: [{ status: 200, body: { status: 'ok', result: { reading: { tds: 1.01 } } } }] })
+  assert.equal(await withFetch(above, () => measureLiveTds({ ...fakeClock(), attempts: 1, log: () => {} })), 1.01)
+  assert.equal(t('liveTdsNotice.invalidReading', { detail: '0' }), 'TDS-05 · Messwert 0 ist unplausibel. Linse benetzt? Erneut messen.')
 })
 
 test('the real 404 body from an unknown sensor id arrives as TDS-01 through the whole stack', async () => {

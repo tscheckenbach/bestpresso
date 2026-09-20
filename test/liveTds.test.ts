@@ -180,15 +180,15 @@ test('the shot id and stored TDS reach the window only for the session they belo
 })
 
 test('closing during the measurement writes nothing and sets no state afterwards', () => {
-  assert.match(action, /tds = await measureLiveTds\(\{\s*isActive: \(\) => mounted\.current,/)
+  assert.match(action, /tds = await measureLiveTds\(\{\s*isActive: \(\) => mounted\.current && run\.isActive\(\),/)
   assert.match(action, /if \(error instanceof LiveTdsAborted\) return/)
-  assert.match(action, /if \(!mounted\.current\) return\s*await save\(tds\)/)
-  assert.match(action, /return \(\) => \{ mounted\.current = false \}/)
+  assert.match(action, /if \(!mounted\.current \|\| !run\.isActive\(\)\) return\s*await save\(tds\)/)
+  assert.match(action, /return \(\) => \{ mounted\.current = false; currentRun\.current\?\.cancel\(\) \}/)
 })
 
-test('the automatic repeat announces itself in the status line and only while the window is open', () => {
+test('the automatic repeat passes its classified cause to the status line only while the window is open', () => {
   assert.match(action, /onRetry: \(retry\) => \{ if \(mounted\.current\) setPhase\(\{ kind: 'measuring', retry \}\) \}/)
-  assert.match(action, /phase\.retry \? t\('brew\.liveTds\.reconnecting', \{ attempt: String\(phase\.retry\.attempt\), attempts: String\(phase\.retry\.attempts\) \}\)/)
+  assert.match(action, /phase\.retry \? liveTdsRetryNotice\(phase\.retry\)/)
 })
 
 test('the TDS button keeps a fixed minimum width so the header metrics do not shift between labels', () => {

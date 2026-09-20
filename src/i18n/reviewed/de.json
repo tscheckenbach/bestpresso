@@ -4858,5 +4858,29 @@
   "liveTdsNotice.measuredRegion": {
     "source": "Measured TDS value with a save error",
     "translation": "Gemessener TDS-Wert mit Speicherfehler"
+  },
+  "liveTdsNotice.invalidReading": {
+    "source": "TDS-05 · Reading {detail} is implausible. Is the lens wet? Measure again.",
+    "translation": "TDS-05 · Messwert {detail} ist unplausibel. Linse benetzt? Erneut messen."
+  },
+  "liveTdsNotice.repeating": {
+    "source": "Repeating measurement… ({code}; attempt {attempt}/{attempts})",
+    "translation": "Messung wird wiederholt … ({code}; Versuch {attempt}/{attempts})"
+  },
+  "liveTdsNotice.cancel": {
+    "source": "Cancel",
+    "translation": "Abbrechen"
+  },
+  "liveTdsNotice.historyColumn": {
+    "source": "TDS",
+    "translation": "TDS"
+  },
+  "liveTdsNotice.historyNotMeasured": {
+    "source": "not measured",
+    "translation": "nicht gemessen"
+  },
+  "liveTdsNotice.historyUnknown": {
+    "source": "unknown",
+    "translation": "unbekannt"
   }
 }

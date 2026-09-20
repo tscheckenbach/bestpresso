@@ -1,0 +1,14 @@
+.ins-theme .ins-table-head,.ins-theme .ins-shot { grid-template-columns:110px minmax(140px,1fr) 80px 100px 100px 104px 24px; }
+.ins-tds-marker--not-measured,.ins-tds-marker--unknown { color:var(--ins-muted); font-size:11px; line-height:1.25; white-space:normal!important; }
+.ins-tds-marker--unknown { color:var(--ins-faint); }
+
+@media(max-width:1100px) {
+  .ins-theme .ins-table-head,.ins-theme .ins-shot { grid-template-columns:90px minmax(120px,1fr) 64px 70px 75px 88px 15px; }
+}
+@media(max-width:999px) {
+  .ins-theme .ins-table-head,.ins-theme .ins-shot { grid-template-columns:minmax(60px,.7fr) minmax(80px,1fr) 44px 56px 56px 76px 10px; }
+}
+@media(max-width:650px) {
+  .ins-theme .ins-table-head,.ins-theme .ins-shot { grid-template-columns:54px minmax(44px,1fr) 36px 44px 46px 50px 10px; }
+}
+

@@ -10,6 +10,7 @@ import { useBestpressoPreferences } from '../settings/bestpressoPreferences'
 import { insightHourRange, insightPeriods } from './insightClock'
 import { TimeCoxcomb } from './TimeCoxcomb'
 import { historyStatus } from './historyStatus'
+import { historyTdsCell, historyTdsColumn } from './historyTdsView.tsx'
 
 const pct = (n: number, total: number) => total ? Math.round(n / total * 100) : 0
 const signed = (n: number) => `${n > 0 ? '+' : ''}${n}`
@@ -71,11 +72,11 @@ export function InsightsScreen({ data, route, navigate, onClose }: { data: ShotI
     { id: 'profile', label: t('insights.table.profile') },
     { id: 'dose', label: t('insights.table.dose') },
     { id: 'yield', label: t('insights.common.yield') },
-    { id: 'duration', label: t('insights.common.duration') },
+    { id: 'duration', label: t('insights.common.duration') }, historyTdsColumn(),
   ]
   const rows = (shots: HistoryRecord[]) => <div className="ins-table" role="table" aria-label={t('insights.table.ariaLabel')}>
     <div className="ins-table-head" role="row">{tableColumns.map(column => <span role="columnheader" key={column.id}>{column.label}</span>)}<span className="ins-sr" role="columnheader">{t('insights.table.analysis')}</span></div>
-    {shots.map(r => <button key={r.id} role="row" className="ins-shot" aria-label={t('insights.table.rowAriaLabel', { profile: historyProfileName(r), date: recordDate(r), time: timeLabel(r) })} onClick={() => openShot(r)}><span role="cell">{recordDate(r)}<small>{timeLabel(r)}</small></span><span role="cell">{historyProfileName(r)}</span><span role="cell">{r.dose !== null ? formatDecimal(r.dose, Number.isInteger(r.dose) ? 0 : 1) : '—'}{r.dose !== null && <small className="unit"> g</small>}</span><span role="cell">{r.yield !== null ? formatDecimal(r.yield, 1) : '—'}{r.yield !== null && <small className="unit"> g</small>}</span><span role="cell">{r.duration !== null ? formatDecimal(r.duration, Number.isInteger(r.duration) ? 0 : 1) : '—'}{r.duration !== null && <small className="unit"> s</small>}</span><span aria-hidden="true">↗</span></button>)}
+    {shots.map(r => <button key={r.id} role="row" className="ins-shot" aria-label={t('insights.table.rowAriaLabel', { profile: historyProfileName(r), date: recordDate(r), time: timeLabel(r) })} onClick={() => openShot(r)}><span role="cell">{recordDate(r)}<small>{timeLabel(r)}</small></span><span role="cell">{historyProfileName(r)}</span><span role="cell">{r.dose !== null ? formatDecimal(r.dose, Number.isInteger(r.dose) ? 0 : 1) : '—'}{r.dose !== null && <small className="unit"> g</small>}</span><span role="cell">{r.yield !== null ? formatDecimal(r.yield, 1) : '—'}{r.yield !== null && <small className="unit"> g</small>}</span><span role="cell">{r.duration !== null ? formatDecimal(r.duration, Number.isInteger(r.duration) ? 0 : 1) : '—'}{r.duration !== null && <small className="unit"> s</small>}</span>{historyTdsCell(r.tds)}<span aria-hidden="true">↗</span></button>)}
     {!shots.length && <p className="ins-empty">{!cache ? t('insights.table.emptyNoCache') : t('insights.table.emptyNoMatches')}</p>}
   </div>
   if (shotId) {

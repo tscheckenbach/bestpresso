@@ -3,6 +3,13 @@ import { extractionYield } from './newCoffeeFormula.ts'
 
 const positive = (value: unknown) => typeof value === 'number' && Number.isFinite(value) && value > 0 ? value : undefined
 
+/** Conservative floor: real espresso is normally around 4% TDS or higher; lower readings are not coffee. */
+export const TDS_MIN_PERCENT = 1
+
+/** One acceptance rule for fresh measurements and persisted Decaid annotations. */
+export const validStoredTdsPercent = (value: unknown) =>
+  typeof value === 'number' && Number.isFinite(value) && value >= TDS_MIN_PERCENT ? value : undefined
+
 /** Dose actually weighed for the shot, falling back to the dose target saved with its workflow. */
 export const storedTdsDose = (shot: Pick<ShotRecord, 'annotations' | 'workflow'>) =>
   positive(shot.annotations?.actualDoseWeight) ?? positive(shot.workflow?.context?.targetDoseWeight)
@@ -23,7 +30,7 @@ export function storedTdsExtractionYield(shot: Pick<ShotRecord, 'annotations' | 
  * dose/yield are the source values; drinkEy remains the compatibility fallback for older shots.
  */
 export function storedTdsResult(shot: Pick<ShotRecord, 'annotations' | 'workflow'>, fallbackYield?: number) {
-  const tds = positive(shot.annotations?.drinkTds)
+  const tds = validStoredTdsPercent(shot.annotations?.drinkTds)
   if (tds === undefined) return undefined
   const ey = storedTdsExtractionYield(shot, tds, fallbackYield) ?? positive(shot.annotations?.drinkEy)
   return { tds, ey }

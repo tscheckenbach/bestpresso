@@ -5,12 +5,16 @@
 // plugin reads: `extras.kaffee.tdsGeraet`/`tdsAm`) back onto exactly that shot - none of the wizard's own
 // fields (rolle, vorhersage, geschmack, ...).
 import type { ShotAnnotations, ShotRecord } from '../../api/decaid/types.ts'
-import { storedTdsBeverageWeight, storedTdsDose, storedTdsExtractionYield } from '../../domain/storedTds.ts'
+import { storedTdsBeverageWeight, storedTdsDose, storedTdsExtractionYield, TDS_MIN_PERCENT } from '../../domain/storedTds.ts'
 import { activeLanguage, t } from '../../i18n/index.ts'
 import { getShotById, listSensors, NewCoffeeApiError, updateShot } from '../newCoffee/newCoffeeApi.ts'
 import { measureTds, SensorNotFoundError } from '../newCoffee/newCoffeeOrchestrator.ts'
 import { findR2Sensor } from '../newCoffee/newCoffeeSensor.ts'
 import { formatExtractionYield, formatTds, type SupportedLocale } from './brewingControlChart.ts'
+import { LiveTdsAborted, type LiveTdsRetryCode, type LiveTdsRetryInfo, type LiveTdsRetryReason } from './liveTdsRetry.ts'
+
+export { LiveTdsAborted } from './liveTdsRetry.ts'
+export type { LiveTdsRetryInfo } from './liveTdsRetry.ts'
 
 /** Dose: what was actually weighed in, else the workflow target the shot ran with. */
 export const liveTdsDose = storedTdsDose
@@ -75,16 +79,7 @@ export class LiveTdsError extends Error {
   }
 }
 
-/** Thrown when the window closed mid-measurement: the caller stops, nothing is written, no state is set. */
-export class LiveTdsAborted extends Error {
-  constructor() {
-    super('aborted')
-    this.name = 'LiveTdsAborted'
-  }
-}
-
 /** Plausible reading range for espresso; outside of it the R2 measured something else (lens, air, water film). */
-const TDS_MIN_PERCENT = 0
 const TDS_MAX_PERCENT = 30
 
 /** The device text is shown to Tobs, so it stays short; the diagnostic log keeps a longer excerpt. */
@@ -154,8 +149,11 @@ export function classifyTdsError(error: unknown, sensorPresentAfter?: boolean): 
 export const liveTdsMeasureError = (error: unknown) => classifyTdsError(error)
 
 /** A fresh attempt only helps when the R2 itself refused or dropped - not when it was never there. */
-export const isRetryableTdsError = (code: LiveTdsErrorCode) =>
+export const isRetryableTdsError = (code: LiveTdsErrorCode): code is LiveTdsRetryCode =>
   code === 'sensorDisconnected' || code === 'measureRejected' || code === 'measureTimeout'
+
+const retryReason = (code: LiveTdsErrorCode): LiveTdsRetryReason => code === 'sensorDisconnected'
+  ? 'disconnected' : code === 'measureTimeout' ? 'timeout' : 'rejected'
 
 /** `GET /sensors`: is the R2 listed right now? `undefined` when Decaid could not be asked at all. */
 async function probeR2Present(): Promise<boolean | undefined> {
@@ -170,7 +168,7 @@ export interface LiveTdsMeasureOptions {
   /** Total attempts including the first one (spec: one measurement plus up to two automatic repeats). */
   attempts?: number
   /** Announces the automatic repeat that is about to run, for the status line. */
-  onRetry?: (info: { attempt: number; attempts: number }) => void
+  onRetry?: (info: LiveTdsRetryInfo) => void
   /** False once the window has closed: the run stops and writes nothing. */
   isActive?: () => boolean
   sleep?: (ms: number) => Promise<void>
@@ -209,7 +207,7 @@ async function waitForR2(options: Required<Pick<LiveTdsMeasureOptions, 'sleep' |
 
 /**
  * Step 1: one R2 measurement, with up to two automatic repeats after a device-side failure (TDS-02/03/04).
- * Between repeats it waits for the R2 to be listed again. Closing the window aborts at the next checkpoint;
+ * Between repeats it waits for the R2 to be listed again. Cancelling the run aborts at the next checkpoint;
  * nothing is written either way - a failed measurement leaves the shot untouched.
  */
 export async function measureLiveTds(options: LiveTdsMeasureOptions = {}): Promise<number> {
@@ -223,11 +221,14 @@ export async function measureLiveTds(options: LiveTdsMeasureOptions = {}): Promi
     const startedAt = now()
     try {
       const tds = await measureTds()
+      if (options.isActive?.() === false) throw new LiveTdsAborted()
       if (!Number.isFinite(tds) || tds < TDS_MIN_PERCENT || tds > TDS_MAX_PERCENT) throw new LiveTdsError('sensorNoTds', `${tds}`)
       log({ code: 'ok', attempt, durationMs: now() - startedAt })
       return tds
     } catch (error) {
+      if (error instanceof LiveTdsAborted || options.isActive?.() === false) throw new LiveTdsAborted()
       const sensorPresent = await probeR2Present()
+      if (options.isActive?.() === false) throw new LiveTdsAborted()
       last = classifyTdsError(error, sensorPresent)
       log({
         code: last.code,
@@ -239,7 +240,8 @@ export async function measureLiveTds(options: LiveTdsMeasureOptions = {}): Promi
       })
       if (!isRetryableTdsError(last.code) || attempt === attempts) break
       if (options.isActive?.() === false) throw new LiveTdsAborted()
-      options.onRetry?.({ attempt: attempt + 1, attempts })
+      const retryCode = last.code
+      options.onRetry?.({ attempt: attempt + 1, attempts, reason: retryReason(retryCode), code: retryCode, detail: last.detail })
       // The R2 not coming back within the wait ends the run on the code we already have (TDS-02); a
       // further attempt would only turn a lost connection into the misleading "no R2 at all" (TDS-01).
       if (sensorPresent !== true && !await waitForR2({ sleep, now, isActive: options.isActive })) break

@@ -116,7 +116,7 @@ export class HistoryRepository {
     const current = this.state.cache
     const detail = current?.details[id]
     if (!current || !detail) return
-    const cache = { ...current, details: { ...current.details, [id]: { ...detail, tdsPercent: result.tds, eyPercent: result.ey } } }
+    const cache = { ...current, records: current.records.map(record => record.id === id ? { ...record, tds: result.tds } : record), details: { ...current.details, [id]: { ...detail, tdsPercent: result.tds, eyPercent: result.ey } } }
     this.update({ cache })
     void this.persist(cache)
   }

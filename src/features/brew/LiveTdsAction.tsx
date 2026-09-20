@@ -1,15 +1,17 @@
 import { useEffect, useRef, useState } from 'react'
 import { formatDecimal, t } from '../../i18n/index.ts'
 import { BrewingChartResult } from './BrewingChartResult.tsx'
-import { LIVE_TDS_R2_ERROR_KEYS, LiveTdsAborted, LiveTdsError, measureLiveTds, saveLiveTds, type LiveTdsErrorCode } from './liveTds.ts'
+import { LIVE_TDS_R2_ERROR_KEYS, LiveTdsError, measureLiveTds, saveLiveTds, type LiveTdsErrorCode, type LiveTdsRetryInfo } from './liveTds.ts'
 import { measuredTdsNoticeKey, scheduleLiveTdsNoticeHide } from './liveTdsNotice.ts'
+import { cancelledLiveTdsRetry, createLiveTdsRunControl, LiveTdsAborted, type LiveTdsRunControl } from './liveTdsRetry.ts'
+import { liveTdsRetryNotice } from './liveTdsRetryNotice.ts'
 
 type LiveTdsPhase =
   | { kind: 'idle' }
-  | { kind: 'measuring'; retry?: { attempt: number; attempts: number } }
+  | { kind: 'measuring'; retry?: LiveTdsRetryInfo }
   | { kind: 'saving'; tds: number }
   | { kind: 'done'; tds: number; ey?: number }
-  | { kind: 'error'; code: LiveTdsErrorCode; detail?: string; tds?: number }
+  | { kind: 'error'; code: LiveTdsErrorCode; detail?: string; tds?: number; cancelled?: true }
 
 interface LiveTdsActionProps {
   /** Decaid id of the finished pull currently shown, either live completion or saved-shot detail. */
@@ -34,7 +36,9 @@ const errorText = (code: LiveTdsErrorCode, detail?: string) => {
     case 'sensorDisconnected': return t('brew.liveTds.error.sensorDisconnected')
     case 'measureRejected': return t('brew.liveTds.error.measureRejected', { detail: detailText(detail) })
     case 'measureTimeout': return t('brew.liveTds.error.measureTimeout')
-    case 'sensorNoTds': return t('brew.liveTds.error.sensorNoTds', { detail: detailText(detail) })
+    case 'sensorNoTds': return detail === undefined
+      ? t('brew.liveTds.error.sensorNoTds', { detail: detailText(detail) })
+      : t('liveTdsNotice.invalidReading', { detail: detailText(detail) })
     case 'shotMismatch': return t('brew.liveTds.error.shotMismatch')
     case 'saveFailed': return t('brew.liveTds.error.saveFailed', { detail: detailText(detail) })
     default: return t('brew.liveTds.error.unknown', { detail: detailText(detail) })
@@ -51,9 +55,10 @@ export function LiveTdsAction({ shotId, fallbackYield, initialResult, onSaved }:
   const [phase, setPhase] = useState<LiveTdsPhase>(() => initialResult ? { kind: 'done', ...initialResult } : { kind: 'idle' })
   const [noticeVisible, setNoticeVisible] = useState(false)
   const mounted = useRef(true)
+  const currentRun = useRef<LiveTdsRunControl | null>(null)
   useEffect(() => {
     mounted.current = true
-    return () => { mounted.current = false }
+    return () => { mounted.current = false; currentRun.current?.cancel() }
   }, [])
   useEffect(() => noticeVisible ? scheduleLiveTdsNoticeHide(() => setNoticeVisible(false)) : undefined, [noticeVisible])
 
@@ -78,14 +83,18 @@ export function LiveTdsAction({ shotId, fallbackYield, initialResult, onSaved }:
   const measure = async () => {
     setNoticeVisible(false)
     setPhase({ kind: 'measuring' })
+    currentRun.current?.cancel()
+    const run = createLiveTdsRunControl()
+    currentRun.current = run
     let tds: number
     try {
       tds = await measureLiveTds({
-        isActive: () => mounted.current,
+        isActive: () => mounted.current && run.isActive(),
+        sleep: run.sleep,
         onRetry: (retry) => { if (mounted.current) setPhase({ kind: 'measuring', retry }) },
       })
     } catch (error) {
-      // Closing during a measurement or during the reconnect wait abandons everything silently.
+      // Closing or cancelling during a measurement/reconnect wait abandons everything without a write.
       if (error instanceof LiveTdsAborted) return
       const failure = error instanceof LiveTdsError ? error : new LiveTdsError('unknown')
       if (mounted.current) {
@@ -93,9 +102,18 @@ export function LiveTdsAction({ shotId, fallbackYield, initialResult, onSaved }:
         setNoticeVisible(true)
       }
       return
+    } finally {
+      if (currentRun.current === run) currentRun.current = null
     }
-    if (!mounted.current) return
+    if (!mounted.current || !run.isActive()) return
     await save(tds)
+  }
+
+  const cancelRetry = () => {
+    if (phase.kind !== 'measuring' || !phase.retry) return
+    currentRun.current?.cancel()
+    setPhase(cancelledLiveTdsRetry(phase.retry))
+    setNoticeVisible(true)
   }
 
   const busy = phase.kind === 'measuring' || phase.kind === 'saving'
@@ -105,14 +123,14 @@ export function LiveTdsAction({ shotId, fallbackYield, initialResult, onSaved }:
   const onClick = () => { void (retrySaveOnly && phase.kind === 'error' && phase.tds !== undefined ? save(phase.tds) : measure()) }
   const label = phase.kind === 'measuring' ? t('brew.liveTds.measuring')
     : phase.kind === 'saving' ? t('brew.liveTds.saving')
-      : phase.kind === 'error' ? t('brew.liveTds.retry')
+      : phase.kind === 'error' ? phase.cancelled ? t('brew.liveTds.measure') : t('brew.liveTds.retry')
         : phase.kind === 'done' ? t('brew.liveTds.measureAgain')
           : t('brew.liveTds.measure')
 
   return <>
     {(busy || (phase.kind === 'error' && phase.tds === undefined && noticeVisible)) && <div className="system-messages">
       {busy && <div className="system-message system-message--saving" role="status">{phase.kind === 'measuring'
-        ? phase.retry ? t('brew.liveTds.reconnecting', { attempt: String(phase.retry.attempt), attempts: String(phase.retry.attempts) }) : t('brew.liveTds.measuringStatus')
+        ? phase.retry ? liveTdsRetryNotice(phase.retry) : t('brew.liveTds.measuringStatus')
         : t('brew.liveTds.savingStatus', { tds: formatDecimal(phase.tds, 2) })}</div>}
       {phase.kind === 'error' && phase.tds === undefined && noticeVisible && <div className="system-message system-message--error" role="alert">{errorText(phase.code, phase.detail)}</div>}
     </div>}
@@ -124,5 +142,6 @@ export function LiveTdsAction({ shotId, fallbackYield, initialResult, onSaved }:
     </section>}
     {phase.kind === 'done' && <BrewingChartResult pointId={shotId} tds={phase.tds} ey={phase.ey} />}
     <button className="live-pull-action live-pull-action--tds" type="button" disabled={busy} onClick={onClick} aria-label={t('brew.liveTds.ariaLabel')}>{label}</button>
+    {phase.kind === 'measuring' && phase.retry && <button className="live-pull-action live-pull-action--close" type="button" onClick={cancelRetry}>{t('liveTdsNotice.cancel')}</button>}
   </>
 }
