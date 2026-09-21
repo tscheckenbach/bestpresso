@@ -4882,5 +4882,25 @@
   "liveTdsNotice.historyUnknown": {
     "source": "unknown",
     "translation": "unbekannt"
+  },
+  "brewAdvice.region": {
+    "source": "Advice from the rule engine",
+    "translation": "Rat des Regelwerks"
+  },
+  "brewAdvice.newValue": {
+    "source": "new setting {value}",
+    "translation": "neuer Wert {value}"
+  },
+  "brewAdvice.rule": {
+    "source": "Rule {rule}",
+    "translation": "Regel {rule}"
+  },
+  "brewAdvice.ruleWithConfidence": {
+    "source": "Rule {rule} · confidence {percent} %",
+    "translation": "Regel {rule} · Konfidenz {percent} %"
+  },
+  "brewAdvice.observationsLabel": {
+    "source": "Observations",
+    "translation": "Beobachtungen"
   }
 }

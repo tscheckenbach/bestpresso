@@ -1,0 +1,50 @@
+/* Advice card on the result surface. The action sentence carries the ISO 9241-303 minimum of
+   26.3 CSS px that the UX review set for anything read from 60 cm (P3 requirement, 21.09.2026);
+   everything else stays deliberately quieter so the sentence wins the glance. */
+.brew-advice {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0 0 12px;
+  padding: 14px 18px 16px;
+  border: 2px solid rgba(61, 192, 120, .42);
+  border-radius: 24px;
+  background: rgba(47, 79, 62, .5);
+}
+.brew-advice__action {
+  margin: 0;
+  color: #fff;
+  font-size: 27px;
+  line-height: 32px;
+  font-weight: 600;
+}
+.brew-advice__value {
+  margin: 0;
+  color: #9be7bd;
+  font-size: 20px;
+  line-height: 24px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.brew-advice__rule {
+  margin: 0;
+  color: #b9b9b9;
+  font-size: 15px;
+  line-height: 19px;
+  font-weight: 500;
+}
+.brew-advice__observations {
+  margin: 2px 0 0;
+  padding-left: 18px;
+  color: #b9b9b9;
+  font-size: 15px;
+  line-height: 20px;
+  font-weight: 400;
+}
+[data-theme="light"] .brew-advice {
+  border-color: rgba(39, 124, 84, .44);
+  background: rgba(39, 124, 84, .1);
+}
+[data-theme="light"] .brew-advice__action { color: #16231c; }
+[data-theme="light"] .brew-advice__value { color: #1d6a45; }
+[data-theme="light"] :is(.brew-advice__rule, .brew-advice__observations) { color: #4a4a4a; }

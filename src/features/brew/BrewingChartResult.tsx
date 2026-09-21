@@ -2,6 +2,7 @@ import { useState } from 'react'
 import type { ShotRecord } from '../../api/decaid/types.ts'
 import { activeLanguage, dateFormatter, plural, t } from '../../i18n/index.ts'
 import { useBestpressoPreferences } from '../settings/bestpressoPreferences.ts'
+import { BrewAdviceCard } from './BrewAdviceCard.tsx'
 import { BrewingControlChart } from './BrewingControlChart.tsx'
 import { brewingChartHistoryComparisonText } from './brewingChartHistoryComparison.ts'
 import {
@@ -22,6 +23,11 @@ interface BrewingChartResultProps {
   ey?: number
   currentShot?: ShotRecord
   className?: string
+  /**
+   * Opt-in for the advice card. Off by default on purpose: the wizard "Neue Sorte" renders this very
+   * surface in its measuring step, and a correction advice would contradict the wizard's own guidance.
+   */
+  showAdvice?: boolean
 }
 
 const displayLocale = (): SupportedLocale => activeLanguage() === 'de' ? 'de-DE' : 'en-US'
@@ -49,7 +55,7 @@ const historyPointText = (point: BrewingControlPoint) => {
 }
 
 /** Shared P2 result surface for a measured shot: readout, BCC point, mode switch and missing-EY state. */
-export function BrewingChartResult({ pointId, tds, ey, currentShot, className }: BrewingChartResultProps) {
+export function BrewingChartResult({ pointId, tds, ey, currentShot, className, showAdvice }: BrewingChartResultProps) {
   const { preferences, updatePreferences } = useBestpressoPreferences()
   const history = useBrewingChartHistory(pointId, currentShot)
   const [selection, setSelection] = useState<{ pointId: string; selectedId: string } | undefined>()
@@ -62,6 +68,7 @@ export function BrewingChartResult({ pointId, tds, ey, currentShot, className }:
   const rootClassName = `live-tds-result${className ? ` ${className}` : ''}`
 
   return <section className={rootClassName} aria-label={t('brew.bcc.resultRegion')}>
+    {showAdvice && <BrewAdviceCard shotId={pointId} />}
     <p className="live-tds-result__readout" role="status">{liveTdsResultText(tds, ey)}</p>
     <BrewingControlChart
       points={currentPoint ? [...history.points, currentPoint] : history.points}

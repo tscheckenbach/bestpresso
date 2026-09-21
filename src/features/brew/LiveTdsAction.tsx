@@ -140,7 +140,7 @@ export function LiveTdsAction({ shotId, fallbackYield, initialResult, onSaved }:
         <div className="system-message system-message--error" role="alert">{measuredErrorKey ? t(measuredErrorKey) : errorText(phase.code, phase.detail)}</div>
       </div>}
     </section>}
-    {phase.kind === 'done' && <BrewingChartResult pointId={shotId} tds={phase.tds} ey={phase.ey} />}
+    {phase.kind === 'done' && <BrewingChartResult pointId={shotId} tds={phase.tds} ey={phase.ey} showAdvice />}
     <button className="live-pull-action live-pull-action--tds" type="button" disabled={busy} onClick={onClick} aria-label={t('brew.liveTds.ariaLabel')}>{label}</button>
     {phase.kind === 'measuring' && phase.retry && <button className="live-pull-action live-pull-action--close" type="button" onClick={cancelRetry}>{t('liveTdsNotice.cancel')}</button>}
   </>

@@ -1,3 +1,4 @@
+import { brewAdviceEn } from './brewAdvice.ts'
 import { brewEn } from './brew.ts'
 import { builderEn } from './builder.ts'
 import { commonEn } from './common.ts'
@@ -9,8 +10,8 @@ import { settingsEn } from './settings.ts'
 import { shellEn } from './shell.ts'
 
 /** English source catalog: the released Bestpresso wording, verbatim. Keys are grouped by feature area. */
-export const areas = { common: commonEn, shell: shellEn, brew: brewEn, insights: insightsEn, library: libraryEn, builder: builderEn, settings: settingsEn, newCoffee: newCoffeeEn, liveTdsNotice: liveTdsNoticeEn } as const
+export const areas = { common: commonEn, shell: shellEn, brew: brewEn, insights: insightsEn, library: libraryEn, builder: builderEn, settings: settingsEn, newCoffee: newCoffeeEn, liveTdsNotice: liveTdsNoticeEn, brewAdvice: brewAdviceEn } as const
 
-export const en = { ...commonEn, ...shellEn, ...brewEn, ...insightsEn, ...libraryEn, ...builderEn, ...settingsEn, ...newCoffeeEn, ...liveTdsNoticeEn } as const
+export const en = { ...commonEn, ...shellEn, ...brewEn, ...insightsEn, ...libraryEn, ...builderEn, ...settingsEn, ...newCoffeeEn, ...liveTdsNoticeEn, ...brewAdviceEn } as const
 
 export type EnglishCatalog = typeof en
