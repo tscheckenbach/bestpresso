@@ -161,7 +161,7 @@ test('a 500 with the R2 gone is repeated once the R2 is listed again — exactly
     assert.equal(fixture.calls[fixture.calls.length - 1], 'GET /sensors')
     retries.push(info)
   } }))
-  assert.equal(tds, 13.58)
+  assert.equal(tds.tds, 13.58)
   assert.deepEqual(fixture.calls, [
     'GET /sensors', 'POST /sensors/F4:12:FA:CE:6A:96/execute',
     'GET /sensors', // the R2 is gone -> TDS-02
@@ -268,7 +268,7 @@ test('the 1.0 percent floor rejects a reading just below it and accepts one just
     (error: unknown) => error instanceof LiveTdsError && error.code === 'sensorNoTds' && error.detail === '0.99',
   )
   const above = fakeDecaid({ sensors: [R2], execute: [{ status: 200, body: { status: 'ok', result: { reading: { tds: 1.01 } } } }] })
-  assert.equal(await withFetch(above, () => measureLiveTds({ ...fakeClock(), attempts: 1, log: () => {} })), 1.01)
+  assert.equal(await withFetch(above, () => measureLiveTds({ ...fakeClock(), attempts: 1, log: () => {} })).then((r) => r.tds), 1.01)
   assert.equal(t('liveTdsNotice.invalidReading', { detail: '0' }), 'TDS-05 · Messwert 0 ist unplausibel. Linse benetzt? Erneut messen.')
 })
 

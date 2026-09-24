@@ -173,6 +173,7 @@ export const brewEn = {
   'brew.liveTds.measureAgain': 'Measure again',
   'brew.liveTds.measuringStatus': 'Measuring TDS with the R2…',
   'brew.liveTds.savingStatus': 'TDS {tds} % - saving to this pull…',
+  'brew.liveTds.settlingStatus': 'R2 still measuring… first reading {tds} %',
   'brew.liveTds.reconnecting': 'R2 reconnecting… (attempt {attempt}/{attempts})',
   'brew.liveTds.r2.noLiquid': 'no liquid on the lens',
   'brew.liveTds.r2.beyondRange': 'reading beyond the measuring range',

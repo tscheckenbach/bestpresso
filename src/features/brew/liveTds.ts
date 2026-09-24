@@ -2,19 +2,21 @@
 // it, the finished shot can be measured with the DiFluid R2 straight from the live screen, next to
 // "Close". Reuses the wizard's R2 path (`measureTds()`: find sensor, `execute measure`, on "not found"
 // one scan + one retry) and writes ONLY drinkTds/drinkEy (plus the measurement provenance the kaffee-sync
-// plugin reads: `extras.kaffee.tdsGeraet`/`tdsAm`) back onto exactly that shot - none of the wizard's own
-// fields (rolle, vorhersage, geschmack, ...).
+// plugin reads: `extras.kaffee.tdsGeraet`/`tdsAm`, and since #1066 `tdsErgebnis`/`tdsErstwert`) back onto
+// exactly that shot - none of the wizard's own fields (rolle, vorhersage, geschmack, ...).
 import type { ShotAnnotations, ShotRecord } from '../../api/decaid/types.ts'
 import { storedTdsBeverageWeight, storedTdsDose, storedTdsExtractionYield, TDS_MIN_PERCENT } from '../../domain/storedTds.ts'
 import { activeLanguage, t } from '../../i18n/index.ts'
 import { getShotById, listSensors, NewCoffeeApiError, updateShot } from '../newCoffee/newCoffeeApi.ts'
-import { measureTds, SensorNotFoundError } from '../newCoffee/newCoffeeOrchestrator.ts'
+import { measureTdsReading, SensorNotFoundError } from '../newCoffee/newCoffeeOrchestrator.ts'
+import type { R2ReadingOptions, TdsReading } from '../newCoffee/r2FinalReading.ts'
 import { findR2Sensor } from '../newCoffee/newCoffeeSensor.ts'
 import { formatExtractionYield, formatTds, type SupportedLocale } from './brewingControlChart.ts'
 import { LiveTdsAborted, type LiveTdsRetryCode, type LiveTdsRetryInfo, type LiveTdsRetryReason } from './liveTdsRetry.ts'
 
 export { LiveTdsAborted } from './liveTdsRetry.ts'
 export type { LiveTdsRetryInfo } from './liveTdsRetry.ts'
+export type { TdsErgebnis, TdsReading as LiveTdsReading } from '../newCoffee/r2FinalReading.ts'
 
 /** Dose: what was actually weighed in, else the workflow target the shot ran with. */
 export const liveTdsDose = storedTdsDose
@@ -30,12 +32,17 @@ export function liveTdsExtractionYield(shot: Pick<ShotRecord, 'annotations' | 'w
 /**
  * `PUT /api/v1/shots/{id}` body: the complete, merged annotations (nested `extras` are not guaranteed to
  * merge server-side, same reasoning as the wizard's `buildShotUpdatePayload`), with only drinkTds/drinkEy
- * replaced. An unknown EY clears nothing: a previously stored drinkEy stays as it was.
+ * replaced. An unknown EY clears nothing: a previously stored drinkEy stays as it was. `reading` tags which
+ * R2 value this is (#1066); without it a tag left over from an earlier measurement is removed.
  */
-export function buildLiveTdsUpdate(shot: Pick<ShotRecord, 'annotations'>, tds: number, ey: number | undefined, measuredAt: Date): { annotations: ShotAnnotations } {
+export function buildLiveTdsUpdate(
+  shot: Pick<ShotRecord, 'annotations'>, tds: number, ey: number | undefined, measuredAt: Date, reading?: Pick<TdsReading, 'ergebnis' | 'erstwert'>,
+): { annotations: ShotAnnotations } {
   const existing = shot.annotations ?? {}
   const existingExtras = existing.extras ?? {}
-  const existingKaffee = existingExtras.kaffee && typeof existingExtras.kaffee === 'object' ? existingExtras.kaffee as Record<string, unknown> : {}
+  const { tdsErgebnis: _staleErgebnis, tdsErstwert: _staleErstwert, ...existingKaffee } =
+    existingExtras.kaffee && typeof existingExtras.kaffee === 'object' ? existingExtras.kaffee as Record<string, unknown> : {}
+  const provenance = reading ? { tdsErgebnis: reading.ergebnis, tdsErstwert: reading.erstwert } : {}
   return {
     annotations: {
       actualDoseWeight: existing.actualDoseWeight ?? null,
@@ -44,7 +51,7 @@ export function buildLiveTdsUpdate(shot: Pick<ShotRecord, 'annotations'>, tds: n
       drinkEy: ey ?? existing.drinkEy ?? null,
       enjoyment: existing.enjoyment ?? null,
       espressoNotes: existing.espressoNotes ?? null,
-      extras: { ...existingExtras, kaffee: { ...existingKaffee, tdsGeraet: 'difluid_r2', tdsAm: measuredAt.toISOString() } },
+      extras: { ...existingExtras, kaffee: { ...existingKaffee, tdsGeraet: 'difluid_r2', tdsAm: measuredAt.toISOString(), ...provenance } },
     },
   }
 }
@@ -171,6 +178,10 @@ export interface LiveTdsMeasureOptions {
   onRetry?: (info: LiveTdsRetryInfo) => void
   /** False once the window has closed: the run stops and writes nothing. */
   isActive?: () => boolean
+  /** The R2 gave a first reading and is still measuring; the stored value is the one it ends on. */
+  onFirstReading?: (tds: number) => void
+  /** Snapshot stream override (tests); the default is Decaid's sensor WebSocket. */
+  openStream?: R2ReadingOptions['openStream']
   sleep?: (ms: number) => Promise<void>
   now?: () => number
   log?: (entry: LiveTdsDiagnostic) => void
@@ -179,6 +190,8 @@ export interface LiveTdsMeasureOptions {
 export interface LiveTdsDiagnostic {
   code: LiveTdsErrorCode | 'ok'
   attempt: number
+  ergebnis?: TdsReading['ergebnis']
+  erstwert?: number
   httpStatus?: number
   bodyExcerpt?: string
   sensorPresent?: boolean
@@ -210,7 +223,7 @@ async function waitForR2(options: Required<Pick<LiveTdsMeasureOptions, 'sleep' |
  * Between repeats it waits for the R2 to be listed again. Cancelling the run aborts at the next checkpoint;
  * nothing is written either way - a failed measurement leaves the shot untouched.
  */
-export async function measureLiveTds(options: LiveTdsMeasureOptions = {}): Promise<number> {
+export async function measureLiveTds(options: LiveTdsMeasureOptions = {}): Promise<TdsReading> {
   const attempts = options.attempts ?? 3
   const sleep = options.sleep ?? defaultSleep
   const now = options.now ?? (() => Date.now())
@@ -220,11 +233,14 @@ export async function measureLiveTds(options: LiveTdsMeasureOptions = {}): Promi
     if (options.isActive?.() === false) throw new LiveTdsAborted()
     const startedAt = now()
     try {
-      const tds = await measureTds()
+      const reading = await measureTdsReading({
+        openStream: options.openStream, onFirstReading: options.onFirstReading, isActive: options.isActive, sleep, now,
+      })
       if (options.isActive?.() === false) throw new LiveTdsAborted()
+      const { tds } = reading
       if (!Number.isFinite(tds) || tds < TDS_MIN_PERCENT || tds > TDS_MAX_PERCENT) throw new LiveTdsError('sensorNoTds', `${tds}`)
-      log({ code: 'ok', attempt, durationMs: now() - startedAt })
-      return tds
+      log({ code: 'ok', attempt, ergebnis: reading.ergebnis, erstwert: reading.erstwert, durationMs: now() - startedAt })
+      return reading
     } catch (error) {
       if (error instanceof LiveTdsAborted || options.isActive?.() === false) throw new LiveTdsAborted()
       const sensorPresent = await probeR2Present()
@@ -253,9 +269,12 @@ export async function measureLiveTds(options: LiveTdsMeasureOptions = {}): Promi
 /**
  * Step 2: store the measured TDS on exactly `shotId` - re-read right before the write so a concurrent
  * edit (e.g. a note from the history screen) is merged, never overwritten. Retrying after a failed save
- * calls only this again with the same TDS; the R2 is not asked twice.
+ * calls only this again with the same reading; the R2 is not asked twice. A bare number carries no
+ * provenance tag.
  */
-export async function saveLiveTds(shotId: string, tds: number, fallbackYield: number | undefined, now: () => Date = () => new Date()) {
+export async function saveLiveTds(shotId: string, measured: number | TdsReading, fallbackYield: number | undefined, now: () => Date = () => new Date()) {
+  const reading = typeof measured === 'number' ? undefined : measured
+  const tds = typeof measured === 'number' ? measured : measured.tds
   let shot: ShotRecord
   try {
     shot = await getShotById(shotId)
@@ -265,7 +284,7 @@ export async function saveLiveTds(shotId: string, tds: number, fallbackYield: nu
   if (shot.id !== undefined && shot.id !== shotId) throw new LiveTdsError('shotMismatch')
   const ey = liveTdsExtractionYield(shot, tds, fallbackYield)
   try {
-    await updateShot(shotId, buildLiveTdsUpdate(shot, tds, ey, now()))
+    await updateShot(shotId, buildLiveTdsUpdate(shot, tds, ey, now(), reading))
   } catch (error) {
     throw new LiveTdsError('saveFailed', error instanceof Error ? error.message : undefined)
   }

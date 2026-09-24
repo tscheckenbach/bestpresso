@@ -175,6 +175,7 @@ export const brewDe = {
   'brew.liveTds.measureAgain': 'Erneut messen',
   'brew.liveTds.measuringStatus': 'Messe TDS mit dem R2 …',
   'brew.liveTds.savingStatus': 'TDS {tds} % – wird am Bezug gespeichert …',
+  'brew.liveTds.settlingStatus': 'R2 misst noch … erster Wert {tds} %',
   'brew.liveTds.reconnecting': 'R2 verbindet neu … (Versuch {attempt}/{attempts})',
   'brew.liveTds.r2.noLiquid': 'keine Flüssigkeit auf der Linse',
   'brew.liveTds.r2.beyondRange': 'Wert außerhalb des Messbereichs',

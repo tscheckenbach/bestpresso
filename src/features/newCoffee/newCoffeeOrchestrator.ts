@@ -6,13 +6,14 @@
 import { SEED_TRIAGE_FACTORS, triageFactorsFromStore, type TriageFactors } from '../../domain/newCoffeeFormula.ts'
 import type { DecaidProfileRecord } from '../../api/decaid/types.ts'
 import {
-  createBean, createBeanBatch, createGrinder, createProfile, deleteKaffeeStoreValue, executeSensorCommand,
+  createBean, createBeanBatch, createGrinder, createProfile, deleteKaffeeStoreValue,
   getKaffeeStoreValue, getLatestShot, getShotById, listGrinders, listProfiles, listSensors, NewCoffeeApiError,
   scanForDevices, setKaffeeStoreValue, setWorkflow, updateBeanBatch, updateShot,
 } from './newCoffeeApi.ts'
 import { batchCreatePayload, batchOmniExtras, beanCreatePayload } from './newCoffeeBean.ts'
 import { eg1GrinderPayload, findEg1Grinder } from './newCoffeeGrinder.ts'
-import { findR2Sensor, parseTdsMeasurement, sensorId } from './newCoffeeSensor.ts'
+import { findR2Sensor, sensorId } from './newCoffeeSensor.ts'
+import { measureR2Reading, type R2ReadingOptions, type TdsReading } from './r2FinalReading.ts'
 import { buildShotUpdatePayload, type ShotMeasurementPatch } from './newCoffeeShot.ts'
 import { parseWizardState, serializeWizardState, type BeanDraft, type OmniDraft, type WizardState } from './newCoffeeState.ts'
 import type { Grinder } from './newCoffeeTypes.ts'
@@ -78,32 +79,31 @@ export class SensorNotFoundError extends Error {
   constructor() { super('sensorNotFound') }
 }
 
-async function runR2Measurement(): Promise<number> {
+async function runR2Measurement(options: R2ReadingOptions): Promise<TdsReading> {
   const sensors = await listSensors()
   const sensor = findR2Sensor(sensors)
   const id = sensor && sensorId(sensor)
   if (!id) throw new SensorNotFoundError()
-  const response = await executeSensorCommand(id, 'measure', { timeout: 30 })
-  const tds = parseTdsMeasurement(response.result)
-  if (tds === undefined) throw new Error('sensorNoTds')
-  return tds
+  return await measureR2Reading(id, options)
 }
 
 /**
  * TDS via the DiFluid R2 (spec §4.1 step 5, §5): "Sensor not found" (no R2 in the list, or a 404 from
  * execute) triggers one device scan and exactly one retry; a second failure propagates so the wizard
- * falls back to manual TDS entry.
+ * falls back to manual TDS entry. Waits for the value the R2 ends on, not its first reading (#1066).
  */
-export async function measureTds(): Promise<number> {
+export async function measureTdsReading(options: R2ReadingOptions = {}): Promise<TdsReading> {
   try {
-    return await runR2Measurement()
+    return await runR2Measurement(options)
   } catch (error) {
     const notFound = error instanceof SensorNotFoundError || (error instanceof NewCoffeeApiError && error.status === 404)
     if (!notFound) throw error
     await scanForDevices()
-    return await runR2Measurement()
+    return await runR2Measurement(options)
   }
 }
+
+export const measureTds = async (): Promise<number> => (await measureTdsReading()).tds
 
 export async function saveMeasurementToShot(shotId: string, patch: ShotMeasurementPatch) {
   const shot = await getShotById(shotId)

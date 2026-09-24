@@ -4902,5 +4902,9 @@
   "brewAdvice.observationsLabel": {
     "source": "Observations",
     "translation": "Beobachtungen"
+  },
+  "brew.liveTds.settlingStatus": {
+    "source": "R2 still measuring… first reading {tds} %",
+    "translation": "R2 misst noch … erster Wert {tds} %"
   }
 }

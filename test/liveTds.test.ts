@@ -180,9 +180,9 @@ test('the shot id and stored TDS reach the window only for the session they belo
 })
 
 test('closing during the measurement writes nothing and sets no state afterwards', () => {
-  assert.match(action, /tds = await measureLiveTds\(\{\s*isActive: \(\) => mounted\.current && run\.isActive\(\),/)
+  assert.match(action, /reading = await measureLiveTds\(\{\s*isActive: \(\) => mounted\.current && run\.isActive\(\),/)
   assert.match(action, /if \(error instanceof LiveTdsAborted\) return/)
-  assert.match(action, /if \(!mounted\.current \|\| !run\.isActive\(\)\) return\s*await save\(tds\)/)
+  assert.match(action, /if \(!mounted\.current \|\| !run\.isActive\(\)\) return\s*await save\(reading\)/)
   assert.match(action, /return \(\) => \{ mounted\.current = false; currentRun\.current\?\.cancel\(\) \}/)
 })
 
