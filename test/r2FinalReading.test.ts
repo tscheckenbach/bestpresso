@@ -212,7 +212,7 @@ test('update payload carries tdsErgebnis/tdsErstwert, and drops a stale tag when
 
 test('the live window shows "still measuring" with the first reading and saves the tagged reading', () => {
   const action = readFileSync(new URL('../src/features/brew/LiveTdsAction.tsx', import.meta.url), 'utf8')
-  assert.match(action, /onFirstReading: \(firstTds\) => \{ if \(mounted\.current\) setPhase\(\{ kind: 'measuring', firstTds \}\) \}/)
+  assert.match(action, /onFirstReading: \(firstTds\) => \{ if \(mounted\.current\) setPhase\(\{ kind: 'measuring', firstTds,/)
   assert.match(action, /t\('brew\.liveTds\.settlingStatus', \{ tds: formatDecimal\(phase\.firstTds, 2\) \}\)/)
   assert.match(action, /saveLiveTds\(shotId, reading, fallbackYield\)/)
   // "Erneut versuchen" after a failed save repeats the write with the same tagged reading.

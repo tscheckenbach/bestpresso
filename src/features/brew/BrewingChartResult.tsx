@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import type { ShotRecord } from '../../api/decaid/types.ts'
 import { activeLanguage, dateFormatter, plural, t } from '../../i18n/index.ts'
 import { useBestpressoPreferences } from '../settings/bestpressoPreferences.ts'
@@ -28,6 +28,8 @@ interface BrewingChartResultProps {
    * surface in its measuring step, and a correction advice would contradict the wizard's own guidance.
    */
   showAdvice?: boolean
+  /** Shown right under the readout, e.g. the two R2 readings of the live TDS measurement (F5). */
+  readoutDetail?: ReactNode
 }
 
 const displayLocale = (): SupportedLocale => activeLanguage() === 'de' ? 'de-DE' : 'en-US'
@@ -55,7 +57,7 @@ const historyPointText = (point: BrewingControlPoint) => {
 }
 
 /** Shared P2 result surface for a measured shot: readout, BCC point, mode switch and missing-EY state. */
-export function BrewingChartResult({ pointId, tds, ey, currentShot, className, showAdvice }: BrewingChartResultProps) {
+export function BrewingChartResult({ pointId, tds, ey, currentShot, className, showAdvice, readoutDetail }: BrewingChartResultProps) {
   const { preferences, updatePreferences } = useBestpressoPreferences()
   const history = useBrewingChartHistory(pointId, currentShot)
   const [selection, setSelection] = useState<{ pointId: string; selectedId: string } | undefined>()
@@ -70,6 +72,7 @@ export function BrewingChartResult({ pointId, tds, ey, currentShot, className, s
   return <section className={rootClassName} aria-label={t('brew.bcc.resultRegion')}>
     {showAdvice && <BrewAdviceCard shotId={pointId} />}
     <p className="live-tds-result__readout" role="status">{liveTdsResultText(tds, ey)}</p>
+    {readoutDetail}
     <BrewingControlChart
       points={currentPoint ? [...history.points, currentPoint] : history.points}
       mode={preferences.brewingChartMode}

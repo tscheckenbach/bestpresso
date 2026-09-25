@@ -4,6 +4,8 @@
 // one scan + one retry) and writes ONLY drinkTds/drinkEy (plus the measurement provenance the kaffee-sync
 // plugin reads: `extras.kaffee.tdsGeraet`/`tdsAm`, and since #1066 `tdsErgebnis`/`tdsErstwert`) back onto
 // exactly that shot - none of the wizard's own fields (rolle, vorhersage, geschmack, ...).
+// Since F5 (Tobs 2026-09-25) every run measures twice, ~8 s apart (the R2 drifts in its first seconds):
+// drinkTds is the mean, `extras.kaffee.tdsMessungen` keeps both readings, the old single fields the first.
 import type { ShotAnnotations, ShotRecord } from '../../api/decaid/types.ts'
 import { storedTdsBeverageWeight, storedTdsDose, storedTdsExtractionYield, TDS_MIN_PERCENT } from '../../domain/storedTds.ts'
 import { activeLanguage, t } from '../../i18n/index.ts'
@@ -37,12 +39,15 @@ export function liveTdsExtractionYield(shot: Pick<ShotRecord, 'annotations' | 'w
  */
 export function buildLiveTdsUpdate(
   shot: Pick<ShotRecord, 'annotations'>, tds: number, ey: number | undefined, measuredAt: Date, reading?: Pick<TdsReading, 'ergebnis' | 'erstwert'>,
+  protokoll?: LiveTdsProtokoll,
 ): { annotations: ShotAnnotations } {
   const existing = shot.annotations ?? {}
   const existingExtras = existing.extras ?? {}
-  const { tdsErgebnis: _staleErgebnis, tdsErstwert: _staleErstwert, ...existingKaffee } =
-    existingExtras.kaffee && typeof existingExtras.kaffee === 'object' ? existingExtras.kaffee as Record<string, unknown> : {}
-  const provenance = reading ? { tdsErgebnis: reading.ergebnis, tdsErstwert: reading.erstwert } : {}
+  const {
+    tdsErgebnis: _staleErgebnis, tdsErstwert: _staleErstwert, tdsMessungen: _staleMessungen, tdsAnzahl: _staleAnzahl,
+    tdsStreuung: _staleStreuung, tdsZweitmessung: _staleZweitmessung, ...existingKaffee
+  } = existingExtras.kaffee && typeof existingExtras.kaffee === 'object' ? existingExtras.kaffee as Record<string, unknown> : {}
+  const provenance = { ...(reading ? { tdsErgebnis: reading.ergebnis, tdsErstwert: reading.erstwert } : {}), ...(protokoll ? liveTdsProtokollFields(protokoll) : {}) }
   return {
     annotations: {
       actualDoseWeight: existing.actualDoseWeight ?? null,
@@ -272,9 +277,12 @@ export async function measureLiveTds(options: LiveTdsMeasureOptions = {}): Promi
  * calls only this again with the same reading; the R2 is not asked twice. A bare number carries no
  * provenance tag.
  */
-export async function saveLiveTds(shotId: string, measured: number | TdsReading, fallbackYield: number | undefined, now: () => Date = () => new Date()) {
-  const reading = typeof measured === 'number' ? undefined : measured
-  const tds = typeof measured === 'number' ? measured : measured.tds
+export async function saveLiveTds(shotId: string, measured: number | TdsReading | LiveTdsProtokoll, fallbackYield: number | undefined, now: () => Date = () => new Date()) {
+  const protokoll = typeof measured === 'object' && 'messungen' in measured ? measured : undefined
+  const single = typeof measured === 'object' && !('messungen' in measured) ? measured : undefined
+  // The old single fields (tdsAm/tdsErgebnis/tdsErstwert) describe the FIRST measurement (plugin 0.4.5, old shots).
+  const reading = protokoll ? protokoll.messungen[0] : single
+  const tds = protokoll ? liveTdsMittel(protokoll) : single ? single.tds : measured as number
   let shot: ShotRecord
   try {
     shot = await getShotById(shotId)
@@ -284,7 +292,7 @@ export async function saveLiveTds(shotId: string, measured: number | TdsReading,
   if (shot.id !== undefined && shot.id !== shotId) throw new LiveTdsError('shotMismatch')
   const ey = liveTdsExtractionYield(shot, tds, fallbackYield)
   try {
-    await updateShot(shotId, buildLiveTdsUpdate(shot, tds, ey, now(), reading))
+    await updateShot(shotId, buildLiveTdsUpdate(shot, tds, ey, protokoll ? protokoll.messungen[0].am : now(), reading, protokoll))
   } catch (error) {
     throw new LiveTdsError('saveFailed', error instanceof Error ? error.message : undefined)
   }
@@ -298,4 +306,105 @@ export const liveTdsResultText = (tds: number, ey: number | undefined) => {
     ext: ey === undefined ? '—' : formatExtractionYield(ey, locale) ?? '—',
     tds: formatTds(tds, locale) ?? '—',
   })
+}
+
+// -- F5: two measurements, ~8 s apart ------------------------------------------------------------------
+
+/** Second measurement starts this long after the first one ended (Tobs' DiFluid R2 practice, F5 2026-09-25). */
+export const TDS_ZWEITMESSUNG_VERSATZ_MS = 8000
+
+/**
+ * Above this spread (percentage points TDS) the card asks for another measurement. 0,10 %TDS moves EY by
+ * ~0,2 points at 1:2 and is about three times the 0,03 % accuracy class of a lab refractometer
+ * (Hedrick/VST); the one R2 loop seen so far drifted 0,23 (10,93 -> 10,70, #1066). Derivation: REPORT
+ * 2026-09-25-tds-doppelmessung.
+ */
+export const TDS_STREUUNG_HOCH = 0.1
+
+/** One of the two readings of a run; `am` is when the R2 ended that reading. */
+export interface LiveTdsMessung extends TdsReading {
+  am: Date
+}
+
+/** Why a run ended with a single reading: skipped by Tobs, or the second one failed after its repeats. */
+export type LiveTdsZweitmessung = 'abgebrochen' | 'fehlgeschlagen'
+
+export interface LiveTdsProtokoll {
+  messungen: [LiveTdsMessung] | [LiveTdsMessung, LiveTdsMessung]
+  zweitmessung?: LiveTdsZweitmessung
+  /** The failure that ended the second measurement (only with `zweitmessung: 'fehlgeschlagen'`). */
+  fehler?: LiveTdsErrorCode
+}
+
+/** Two decimals, as the kaffee service rounds `tds_prozent` (KONTRAKT). */
+const round2 = (value: number) => Math.round(value * 100) / 100
+
+export const liveTdsMittel = (protokoll: Pick<LiveTdsProtokoll, 'messungen'>) =>
+  round2(protokoll.messungen.reduce((sum, messung) => sum + messung.tds, 0) / protokoll.messungen.length)
+
+/** |Δ| of the two readings in percentage points; undefined with a single reading. */
+export const liveTdsStreuung = (protokoll: Pick<LiveTdsProtokoll, 'messungen'>) =>
+  protokoll.messungen.length === 2 ? round2(Math.abs(protokoll.messungen[0].tds - protokoll.messungen[1].tds)) : undefined
+
+export const liveTdsStreuungHoch = (streuung: number | undefined) => streuung !== undefined && streuung > TDS_STREUUNG_HOCH
+
+/** The `extras.kaffee` fields of the protocol; the old single fields are set by the caller from reading 1. */
+export function liveTdsProtokollFields(protokoll: LiveTdsProtokoll) {
+  const streuung = liveTdsStreuung(protokoll)
+  return {
+    tdsMessungen: protokoll.messungen.map((messung) => ({
+      tds: messung.tds, am: messung.am.toISOString(), ergebnis: messung.ergebnis, erstwert: messung.erstwert,
+    })),
+    tdsAnzahl: protokoll.messungen.length,
+    ...(streuung === undefined ? {} : { tdsStreuung: streuung }),
+    ...(protokoll.messungen.length === 1 && protokoll.zweitmessung ? { tdsZweitmessung: protokoll.zweitmessung } : {}),
+  }
+}
+
+export interface LiveTdsDoubleOptions extends LiveTdsMeasureOptions {
+  /** False once Tobs skipped the second measurement (countdown or running): the run keeps the first one. */
+  zweitmessungGewuenscht?: () => boolean
+  /** Whole seconds left until the second measurement starts; called about once per second. */
+  onCountdown?: (seconds: number, erste: LiveTdsMessung) => void
+  /** The second measurement is about to send `execute measure`. */
+  onZweitmessung?: (erste: LiveTdsMessung) => void
+}
+
+const COUNTDOWN_TICK_MS = 1000
+
+/**
+ * F5: measure, wait until TDS_ZWEITMESSUNG_VERSATZ_MS after the first reading ended, measure again over the
+ * same R2 path. Decaid 0.8.6 has no lock between two `execute measure` (difluid_r2_sensor.dart: every
+ * command writes a single test and completes on the next result packet), so the second one only starts
+ * after the first has fully settled - `measureR2Reading` returns after the R2's end status or 4 s without
+ * packets - and the 8 s run on top of that. Closing the window aborts everything (nothing is written);
+ * skipping or a failed second measurement keeps the first reading, marked in `zweitmessung`.
+ */
+export async function measureLiveTdsDouble(options: LiveTdsDoubleOptions = {}): Promise<LiveTdsProtokoll> {
+  const sleep = options.sleep ?? defaultSleep
+  const now = options.now ?? (() => Date.now())
+  const gewuenscht = () => options.zweitmessungGewuenscht?.() !== false
+  const first = await measureLiveTds(options)
+  const firstEndedAt = now()
+  const erste: LiveTdsMessung = { ...first, am: new Date(firstEndedAt) }
+  const single = (zweitmessung: LiveTdsZweitmessung, fehler?: LiveTdsErrorCode): LiveTdsProtokoll =>
+    ({ messungen: [erste], zweitmessung, ...(fehler ? { fehler } : {}) })
+  for (;;) {
+    if (options.isActive?.() === false) throw new LiveTdsAborted()
+    if (!gewuenscht()) return single('abgebrochen')
+    const remaining = firstEndedAt + TDS_ZWEITMESSUNG_VERSATZ_MS - now()
+    if (remaining <= 0) break
+    options.onCountdown?.(Math.ceil(remaining / COUNTDOWN_TICK_MS), erste)
+    await sleep(Math.min(COUNTDOWN_TICK_MS, remaining))
+  }
+  options.onZweitmessung?.(erste)
+  try {
+    const second = await measureLiveTds({ ...options, isActive: () => options.isActive?.() !== false && gewuenscht() })
+    return { messungen: [erste, { ...second, am: new Date(now()) }] }
+  } catch (error) {
+    if (options.isActive?.() === false) throw new LiveTdsAborted()
+    if (!gewuenscht()) return single('abgebrochen')
+    if (error instanceof LiveTdsError) return single('fehlgeschlagen', error.code)
+    throw error
+  }
 }

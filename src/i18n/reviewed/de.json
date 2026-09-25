@@ -4906,5 +4906,45 @@
   "brew.liveTds.settlingStatus": {
     "source": "R2 still measuring… first reading {tds} %",
     "translation": "R2 misst noch … erster Wert {tds} %"
+  },
+  "brew.liveTds.secondIn": {
+    "source": "2nd reading in {seconds} s",
+    "translation": "2. Messung in {seconds} s"
+  },
+  "brew.liveTds.measuringSecond": {
+    "source": "Measuring 2nd…",
+    "translation": "Messe 2. Wert …"
+  },
+  "brew.liveTds.waitingSecondStatus": {
+    "source": "1st reading {tds} % – 2nd reading in {seconds} s",
+    "translation": "1. Messung {tds} % – 2. Messung in {seconds} s"
+  },
+  "brew.liveTds.measuringSecondStatus": {
+    "source": "1st reading {tds} % – measuring the 2nd with the R2…",
+    "translation": "1. Messung {tds} % – messe den 2. Wert mit dem R2 …"
+  },
+  "brew.liveTds.skipSecond": {
+    "source": "Keep one reading",
+    "translation": "Nur eine Messung"
+  },
+  "brew.liveTds.protokoll.doppel": {
+    "source": "1st {erste} % · 2nd {zweite} % · mean {mittel} % · spread {streuung}",
+    "translation": "1. {erste} % · 2. {zweite} % · Mittel {mittel} % · Streuung {streuung}"
+  },
+  "brew.liveTds.protokoll.einzel": {
+    "source": "Single reading: {erste} %",
+    "translation": "Nur eine Messung: {erste} %"
+  },
+  "brew.liveTds.protokoll.streuungHoch": {
+    "source": "Spread high, measure again",
+    "translation": "Streuung hoch, noch einmal messen"
+  },
+  "brew.liveTds.protokoll.einzelAbgebrochen": {
+    "source": "2nd reading cancelled – only the 1st value was stored",
+    "translation": "2. Messung abgebrochen – gespeichert ist nur der 1. Wert"
+  },
+  "brew.liveTds.protokoll.einzelFehlgeschlagen": {
+    "source": "2nd reading failed – only the 1st value was stored",
+    "translation": "2. Messung fehlgeschlagen – gespeichert ist nur der 1. Wert"
   }
 }

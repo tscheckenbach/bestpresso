@@ -90,6 +90,10 @@
 .live-tds-result--measured-error .live-tds-result__readout { font-size:32px; line-height:38px; }
 .live-tds-result__notices.system-messages { position:static; width:min(620px,100%); max-width:100%; transform:none; }
 .live-tds-result__unavailable { color:#e7c969; font-size:13px; line-height:18px; }
+.live-tds-protokoll { display:flex; flex-direction:column; align-items:center; gap:2px; text-align:center; }
+.live-tds-protokoll p { margin:0; }
+.live-tds-protokoll__werte { color:var(--bcc-muted); font-size:13px; line-height:18px; font-variant-numeric:tabular-nums; }
+.live-tds-protokoll__hinweis { color:#e7c969; font-size:13px; line-height:18px; font-weight:600; }
 .brewing-chart-history { width:min(620px,100%); min-height:44px; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:3px; text-align:center; }
 .brewing-chart-history p { margin:0; }
 .brewing-chart-history__values { min-height:24px; max-width:100%; color:var(--bcc-foreground); font-size:20px; line-height:24px; font-variant-numeric:tabular-nums; white-space:normal; overflow-wrap:anywhere; }
@@ -98,6 +102,7 @@
 [data-theme="light"] .live-tds-result { border-color:rgba(38,58,46,.16); color:#263a2e; background:rgba(244,247,241,.98); box-shadow:0 18px 44px rgba(35,48,38,.15); }
 [data-theme="light"] .live-tds-result__readout { color:#263a2e; }
 [data-theme="light"] .live-tds-result__unavailable { color:#855600; }
+[data-theme="light"] .live-tds-protokoll__hinweis { color:#855600; }
 [data-theme="light"] .brewing-chart-history__error { color:#855600; }
 
 @media(max-height:700px) {
