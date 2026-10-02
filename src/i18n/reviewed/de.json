@@ -4946,5 +4946,89 @@
   "brew.liveTds.protokoll.einzelFehlgeschlagen": {
     "source": "2nd reading failed – only the 1st value was stored",
     "translation": "2. Messung fehlgeschlagen – gespeichert ist nur der 1. Wert"
+  },
+  "adviceRating.region": {
+    "source": "Rating after advice",
+    "translation": "Bewertung nach Rat"
+  },
+  "adviceRating.prompt": {
+    "source": "How was this pull?",
+    "translation": "Wie war dieser Bezug?"
+  },
+  "adviceRating.adviceWas": {
+    "source": "Advice was: {advice}",
+    "translation": "Rat war: {advice}"
+  },
+  "adviceRating.followed.ja": {
+    "source": "followed: yes",
+    "translation": "befolgt: ja"
+  },
+  "adviceRating.followed.nein": {
+    "source": "followed: no",
+    "translation": "befolgt: nein"
+  },
+  "adviceRating.followed.unbekannt": {
+    "source": "followed: unknown",
+    "translation": "befolgt: unbekannt"
+  },
+  "adviceRating.change.mahlgrad": {
+    "source": "grind {from} → {to}",
+    "translation": "Mahlgrad {from} → {to}"
+  },
+  "adviceRating.change.ertrag": {
+    "source": "yield {from} g → {to} g",
+    "translation": "Ertrag {from} g → {to} g"
+  },
+  "adviceRating.change.dosis": {
+    "source": "dose {from} g → {to} g",
+    "translation": "Dosis {from} g → {to} g"
+  },
+  "adviceRating.rate": {
+    "source": "Rate",
+    "translation": "Bewerten"
+  },
+  "adviceRating.dismiss": {
+    "source": "Not now",
+    "translation": "Nicht jetzt"
+  },
+  "adviceRating.noteLabel": {
+    "source": "Score (1–10)",
+    "translation": "Note (1–10)"
+  },
+  "adviceRating.noteAria": {
+    "source": "Score {note}",
+    "translation": "Note {note}"
+  },
+  "adviceRating.termsLabel": {
+    "source": "Taste",
+    "translation": "Geschmack"
+  },
+  "adviceRating.moreTerms": {
+    "source": "More terms",
+    "translation": "Weitere Begriffe"
+  },
+  "adviceRating.fewerTerms": {
+    "source": "Fewer terms",
+    "translation": "Weniger Begriffe"
+  },
+  "adviceRating.save": {
+    "source": "Save rating",
+    "translation": "Bewertung speichern"
+  },
+  "adviceRating.saving": {
+    "source": "Saving …",
+    "translation": "Speichert …"
+  },
+  "adviceRating.cancel": {
+    "source": "Cancel",
+    "translation": "Abbrechen"
+  },
+  "adviceRating.saved": {
+    "source": "Rating saved – it reaches the advice with the next sync.",
+    "translation": "Bewertung gespeichert – sie geht mit dem nächsten Sync an den Rat."
+  },
+  "adviceRating.error": {
+    "source": "Rating not saved ({detail}). Please try again.",
+    "translation": "Bewertung nicht gespeichert ({detail}). Bitte erneut versuchen."
   }
 }

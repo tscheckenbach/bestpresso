@@ -11,6 +11,7 @@ import { LiveBrewStages } from './LiveBrewStages'
 import { LiveShotChart } from './LiveShotChart'
 import { LiveTdsAction } from './LiveTdsAction'
 import { LiveHoldBanner, type LiveHoldNotice } from './LiveHoldBanner.tsx'
+import { AdviceRatingPrompt } from '../adviceRating/AdviceRatingPrompt.tsx'
 
 interface LiveBrewingScreenProps {
   model: BrewingScreenModel
@@ -91,6 +92,7 @@ export function LiveBrewingScreen({ model, liveBrew, stopPending, skipPending, a
       </div>
     </header>
     <LiveHoldBanner notices={holdNotices} />
+    {showTds && liveBrew.shotId && <AdviceRatingPrompt key={liveBrew.shotId} shotId={liveBrew.shotId} />}
     <section className="live-pull-chart-panel" aria-label={t('brew.liveScreen.runningAriaLabel', { name: profileName })}>
       <LiveShotChart points={chartView.points} contextPoints={chartView.contextPoints} elapsedMs={chartView.elapsedMs} startMs={chartView.startMs} fitDuration={!liveBrew.active} targetYield={targetYield ?? weight ?? 36} showWeight={!isCleaning} legendFilterEnabled={!liveBrew.active} dimmedSeries={dimmedSeries} onToggleSeries={(series) => setDimmedSeries((current) => toggleDimmedChartSeries(current, series))} />
     </section>
