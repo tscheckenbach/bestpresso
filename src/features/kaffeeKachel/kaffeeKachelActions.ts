@@ -5,13 +5,14 @@ import { formatDecimal, t } from '../../i18n/index.ts'
 import type { Bean, BeanBatch } from '../newCoffee/newCoffeeTypes.ts'
 import { kachelZeilen, spiegelNormalisieren, type KachelOption, type KachelOptionen, type KachelProfil, type KachelZeile, type ProfilSpiegel } from './kaffeeKachelData.ts'
 import { SYNC_FEHLER, type KaffeeSyncApi, type SyncErgebnis } from './kaffeeSyncApi.ts'
-import { bereiteChargen } from './bereit.ts'
-import type { BereitZeile } from './bereit.ts'
+import { bereiteChargen, hinweisKey } from './bereit.ts'
+import type { BereitZeile, OeffnenStand } from './bereit.ts'
 
 export type MeldungTon = 'erfolg' | 'hinweis' | 'fehler'
 
 export type Meldung =
   | { ton: MeldungTon; key: 'kaffeeKachel.meldung.gewaehlt' | 'kaffeeKachel.meldung.standardGesetzt' | 'kaffeeKachel.meldung.optionAngewandt'; titel: string }
+  | { ton: MeldungTon; key: NonNullable<ReturnType<typeof hinweisKey>>; kaffee: string }
   | {
     ton: MeldungTon
     key: 'kaffeeKachel.meldung.vorgemerkt' | 'kaffeeKachel.meldung.profilNichtGefunden' | 'kaffeeKachel.meldung.kaffeeOhneProfil'
@@ -30,7 +31,20 @@ export interface AktionsErgebnis {
 
 export function meldungText(meldung: Meldung): string {
   if ('titel' in meldung) return t(meldung.key, { title: meldung.titel })
+  if ('kaffee' in meldung) return `${meldung.kaffee}: ${t(meldung.key)}`
   return t(meldung.key)
+}
+
+export function oeffnenMeldung(stand: OeffnenStand): Meldung | null {
+  const key = hinweisKey(stand)
+  if (!key || stand.zustand === 'berechnet') return null
+  return { ton: stand.zustand === 'fertig' ? 'erfolg' : stand.zustand === 'fehler' ? 'fehler' : 'hinweis',
+    key, kaffee: stand.zeile.kaffee }
+}
+
+/** Only opening feedback waits for a visible panel; existing action timers retain their behavior. */
+export function meldungDarfAblaufen(meldung: Meldung | null, panelOffen: boolean): boolean {
+  return meldung !== null && (!('kaffee' in meldung) || panelOffen)
 }
 
 /** All tile actions share the mapping; raw plugin/Decaid text is never rendered. */

@@ -5188,8 +5188,14 @@
     "translation": "Röstdatum unbekannt"
   },
   "kaffeeKachel.bereit.tage": {
-    "source": "{days} days since roasting",
-    "translation": "{days} Tage seit Röstung"
+    "source": {
+      "one": "{count} day since roasting",
+      "other": "{count} days since roasting"
+    },
+    "translation": {
+      "one": "{count} Tag seit Röstung",
+      "other": "{count} Tage seit Röstung"
+    }
   },
   "kaffeeKachel.bereit.berechnet": {
     "source": "Profile is being calculated …",
@@ -5204,12 +5210,12 @@
     "translation": "Charge geöffnet, Profil bereit"
   },
   "kaffeeKachel.bereit.chargeUnbekannt": {
-    "source": "This batch was not found. Please reload coffees.",
-    "translation": "Diese Charge wurde nicht gefunden. Bitte Kaffees neu laden."
+    "source": "This batch was not found. The list is being refreshed …",
+    "translation": "Diese Charge wurde nicht gefunden. Die Liste wird aktualisiert …"
   },
   "kaffeeKachel.bereit.schonGeoeffnet": {
-    "source": "This batch is already open.",
-    "translation": "Diese Charge ist bereits geöffnet."
+    "source": "This batch is already open. The list is being refreshed …",
+    "translation": "Diese Charge ist bereits geöffnet. Die Liste wird aktualisiert …"
   },
   "kaffeeKachel.bereit.dienstNichtErreichbar": {
     "source": "The coffee service is unavailable. Please try again later.",
@@ -5224,8 +5230,8 @@
     "translation": "Öffnen konnte nicht bestätigt werden. Bitte später erneut versuchen."
   },
   "kaffeeKachel.bereit.zeitAbgelaufen": {
-    "source": "No profile confirmed after three minutes. Please reload coffees and choose a profile.",
-    "translation": "Nach drei Minuten ist kein Profil bestätigt. Bitte Kaffees neu laden und ein Profil wählen."
+    "source": "No profile confirmed after three minutes. The list is being refreshed … Please choose a profile.",
+    "translation": "Nach drei Minuten ist kein Profil bestätigt. Die Liste wird aktualisiert … Bitte ein Profil wählen."
   },
   "kaffeeKachel.option.wiederholen": {
     "source": "Keep settings, check puck prep and repeat",

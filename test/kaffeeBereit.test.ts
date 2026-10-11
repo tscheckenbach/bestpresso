@@ -2,6 +2,9 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import test from 'node:test'
 import { bereiteChargen, oeffnenZustand, OeffnenAbfrage, oeffnenFehlerKey, OEFFNEN_TAKT_MS, OEFFNEN_GRENZE_MS } from '../src/features/kaffeeKachel/bereit.ts'
+import * as bereit from '../src/features/kaffeeKachel/bereit.ts'
+import { plural, setActiveLanguage, t as uebersetzen } from '../src/i18n/index.ts'
+import * as aktionen from '../src/features/kaffeeKachel/kaffeeKachelActions.ts'
 import type { BereitZeile, OeffnenStand } from '../src/features/kaffeeKachel/bereit.ts'
 import type { SyncErgebnis } from '../src/features/kaffeeKachel/kaffeeSyncApi.ts'
 import { chargeOeffnen, oeffnenStatus } from '../src/features/kaffeeKachel/kaffeeSyncApi.ts'
@@ -195,7 +198,7 @@ test('503 speicher noch nicht gelesen, Netzfehler und kaputte Statusantwort sind
   t.mock.timers.tick(3000); await flush(); assert.equal(h.ende[0].zustand, 'fertig')
 })
 
-test('Öffnen-Fehler geben Hinweis, fragen keinen Status ab und erlauben erneuten Versuch', async (t) => {
+test('Öffnen-Fehler geben Hinweis und erlauben Wiederholung außer bei bereits geöffneter Charge', async (t) => {
   t.mock.timers.enable({ apis: ['setTimeout', 'setInterval', 'Date'], now: 0 })
   for (const answer of [fehler(404, 'charge unbekannt'), fehler(409, 'schon geoeffnet'), fehler(503, 'dienst nicht erreichbar'), fehler(null, 'netzfehler'), ok({}), ok({ charge_id: '' }, 202)]) {
     const h = harness({ start: async () => answer })
@@ -203,7 +206,7 @@ test('Öffnen-Fehler geben Hinweis, fragen keinen Status ab und erlauben erneute
     assert.equal(h.staende[h.staende.length - 1].zustand, 'fehler')
     assert.ok(h.staende[h.staende.length - 1].hinweis)
     t.mock.timers.tick(180000); await flush(); assert.equal(h.polls.length, 0)
-    assert.equal(h.abfrage.start(zeile), true)
+    assert.equal(h.abfrage.start(zeile), answer.ok || answer.fehler !== 'schon geoeffnet')
     h.abfrage.stop(); await flush()
   }
 })
@@ -259,13 +262,157 @@ test('Kacheldaten liefern bereit aus genau einem Bohnen-/Batchabruf', async () =
   assert.equal(result.bereit[0].decaidBatchId, 'ungeöffnet'); assert.equal(result.zeilen[0].decaidBatchId, 'offen')
 })
 
-test('BereitListe nutzt Produktionsabfrage, räumt bei Unmount auf, erhält Daten/Reload vom Elternteil', () => {
+const standFuer = (zustand: OeffnenStand['zustand'], extra: Partial<OeffnenStand> = {}): OeffnenStand => ({
+  zeile, zustand, angenommen: false, ...extra,
+})
+
+test('B1: Panel zu/auf lässt Abfrage und Batchsperre bestehen; Abschluss bleibt danach verfügbar', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout', 'setInterval', 'Date'], now: 0 })
+  let status = 'laufend'
+  const h = harness({ status: async () => ok({ status }), spiegel: async () => spiegel() })
+  h.abfrage.start(zeile); await flush()
+  // Unmounting the view drops only its snapshot, not the tile-owned query.
+  const panelSnapshot = () => new Map(h.staende.map((s) => [s.zeile.decaidBatchId, s]))
+  t.mock.timers.tick(3000); await flush()
+  const nachOeffnen = panelSnapshot().get('batch')
+  assert.equal(nachOeffnen?.zustand, 'berechnet')
+  assert.equal(bereit.oeffnenGesperrt(nachOeffnen, false), true)
+  assert.equal(h.abfrage.start(zeile), false)
+  status = 'fertig'
+  t.mock.timers.tick(3000); await flush()
+  assert.equal(panelSnapshot().get('batch')?.zustand, 'fertig')
+  assert.equal(h.ende.length, 1)
+  assert.deepEqual(h.starts, ['batch'])
+})
+
+test('B2: nur berechnet hält eine Zeile fest; Endzustände erscheinen nicht zusätzlich unter bereit', () => {
+  const andere = { ...zeile, decaidBatchId: 'andere' }
+  for (const zustand of ['berechnet', 'fertig', 'kein_profil', 'fehler'] as const) {
+    const staende = new Map([['batch', standFuer(zustand, { angenommen: true })]])
+    const erwartet = zustand === 'berechnet' ? ['andere', 'batch'] : ['andere']
+    assert.deepEqual(bereit.sichtbareBereitZeilen([andere], staende, new Set(['batch'])).map((z) => z.decaidBatchId), erwartet)
+    assert.equal(staende.size, 1)
+  }
+  for (const zustand of ['fertig', 'kein_profil'] as const) {
+    assert.deepEqual(bereit.sichtbareBereitZeilen([zeile], new Map([['batch', standFuer(zustand, { angenommen: true })]]), new Set()), [])
+  }
+  assert.deepEqual(bereit.sichtbareBereitZeilen([zeile], new Map(), new Set(['batch'])), [])
+})
+
+test('B2/B3: Abschluss lädt Kacheldaten neu, Charge wandert zu geöffnet und Meldung nennt Kaffee', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout', 'setInterval', 'Date'], now: 0 })
+  await setActiveLanguage('de', ['de-DE'])
+  for (const status of ['fertig', 'pausiert']) {
+    const h = harness({ status: async () => ok({ status }), spiegel: async () => spiegel() })
+    h.abfrage.start(zeile); await flush(); t.mock.timers.tick(3000); await flush()
+    const ende = h.ende[0]
+    assert.equal(bereit.nachladen(ende), true)
+    const neu = await kachelLaden({
+      listBeans: async () => beans,
+      listBeanBatches: async () => [batch('batch', { openDate: '2026-10-11' })],
+      leseSpiegel: async () => status === 'fertig' ? spiegel() : undefined,
+    }, jetzt)
+    assert.deepEqual(neu.zeilen.map((z) => z.decaidBatchId), ['batch'])
+    assert.deepEqual(bereit.sichtbareBereitZeilen(neu.bereit, new Map([['batch', ende]]), new Set(['batch'])), [])
+    const meldung = aktionen.oeffnenMeldung(ende)
+    assert.ok(meldung)
+    assert.equal(aktionen.meldungText(meldung), `Kaffee A: ${status === 'fertig' ? 'Charge geöffnet, Profil bereit' : 'kein Profil – Alternative wählen'}`)
+  }
+  await setActiveLanguage('en')
+})
+
+test('B3/B4: Reload-Bedingung umfasst 409, unbekannte Charge und Zeitablauf, sonst keine unnötigen Abrufe', () => {
+  for (const zustand of ['bereit', 'berechnet', 'fertig', 'kein_profil', 'fehler'] as const) {
+    for (const angenommen of [false, true]) {
+      assert.equal(bereit.nachladen(standFuer(zustand, { angenommen })), angenommen && (zustand === 'fertig' || zustand === 'kein_profil'))
+    }
+  }
+  for (const hinweis of ['kaffeeKachel.bereit.schonGeoeffnet', 'kaffeeKachel.bereit.chargeUnbekannt', 'kaffeeKachel.bereit.zeitAbgelaufen'] as const) {
+    assert.equal(bereit.nachladen(standFuer('fehler', { hinweis })), true)
+  }
+  for (const hinweis of ['kaffeeKachel.bereit.netz', 'kaffeeKachel.bereit.fehler', 'kaffeeKachel.bereit.dienstNichtErreichbar'] as const) {
+    assert.equal(bereit.nachladen(standFuer('fehler', { hinweis })), false)
+  }
+})
+
+test('B3: veraltete Chargen und Deadline fordern keinen fehlenden Reload-Knopf', async () => {
+  for (const language of ['de', 'en'] as const) {
+    await setActiveLanguage(language)
+    for (const key of ['kaffeeKachel.bereit.chargeUnbekannt', 'kaffeeKachel.bereit.schonGeoeffnet', 'kaffeeKachel.bereit.zeitAbgelaufen'] as const) {
+      const text = uebersetzen(key)
+      assert.doesNotMatch(text, /neu laden|reload coffees/i)
+      assert.match(text, language === 'de' ? /Liste wird aktualisiert/ : /list is being refreshed/i)
+    }
+  }
+})
+
+test('B3: auch echte Fehlerabschlüsse lösen Reload aus; 409 bleibt gegen Doppeltipp gesperrt', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout', 'setInterval', 'Date'], now: 0 })
+  for (const code of ['charge unbekannt', 'schon geoeffnet', 'zeitAbgelaufen']) {
+    const h = harness(code === 'zeitAbgelaufen' ? {} : { start: async () => fehler(code === 'charge unbekannt' ? 404 : 409, code) })
+    h.abfrage.start(zeile); await flush()
+    if (code === 'zeitAbgelaufen') { t.mock.timers.tick(180000); await flush() }
+    assert.equal(h.ende.length, 1)
+    assert.equal(bereit.nachladen(h.ende[0]), true)
+    if (code === 'schon geoeffnet') {
+      assert.equal(bereit.oeffnenGesperrt(h.ende[0], false), true)
+      assert.equal(h.abfrage.start(zeile), false)
+    }
+    h.abfrage.stop()
+  }
+})
+
+test('B4: Hinweiskeys folgen Zustand, Fehlerhinweise haben Vorrang; Sperre deckt alle Zustände ab', () => {
+  assert.equal(bereit.hinweisKey(undefined), null)
+  const keys = { bereit: null, berechnet: 'kaffeeKachel.bereit.berechnet', fertig: 'kaffeeKachel.bereit.fertig', kein_profil: 'kaffeeKachel.bereit.keinProfil', fehler: null }
+  for (const zustand of ['bereit', 'berechnet', 'fertig', 'kein_profil', 'fehler'] as const) {
+    assert.equal(bereit.hinweisKey(standFuer(zustand)), keys[zustand])
+    assert.equal(bereit.hinweisKey(standFuer(zustand, { hinweis: 'kaffeeKachel.bereit.netz' })), 'kaffeeKachel.bereit.netz')
+    assert.equal(bereit.oeffnenGesperrt(standFuer(zustand), false), zustand === 'berechnet')
+    assert.equal(bereit.oeffnenGesperrt(standFuer(zustand), true), true)
+    assert.equal(bereit.oeffnenGesperrt(standFuer(zustand, { angenommen: true }), false), true)
+  }
+  assert.equal(bereit.oeffnenGesperrt(undefined, false), false)
+  assert.equal(bereit.oeffnenGesperrt(undefined, true), true)
+  assert.equal(bereit.oeffnenGesperrt(standFuer('fehler', { hinweis: 'kaffeeKachel.bereit.zeitAbgelaufen' }), false), true)
+  assert.equal(bereit.oeffnenGesperrt(standFuer('fehler', { hinweis: 'kaffeeKachel.bereit.netz' }), false), false)
+  assert.equal(aktionen.oeffnenMeldung(standFuer('bereit')), null)
+})
+
+test('B5: Röstage verwenden plural() mit Singular und Plural in de/en', async () => {
+  for (const language of ['de', 'en'] as const) {
+    await setActiveLanguage(language)
+    for (const count of [0, 1, 2]) {
+      assert.equal(plural('kaffeeKachel.bereit.tage', count), language === 'de'
+        ? `${count} ${count === 1 ? 'Tag' : 'Tage'} seit Röstung`
+        : `${count} ${count === 1 ? 'day' : 'days'} since roasting`)
+    }
+  }
+})
+
+test('B1: nur Öffnenmeldungen warten auf das Panel; Nachtrag-Meldungen laufen unverändert ab', () => {
+  assert.equal(aktionen.meldungDarfAblaufen(null, true), false)
+  for (const offen of [false, true]) {
+    for (const key of ['kaffeeKachel.meldung.wiederholen', 'kaffeeKachel.meldung.netz'] as const) {
+      assert.equal(aktionen.meldungDarfAblaufen({ ton: 'hinweis', key }, offen), true)
+    }
+    const meldung = aktionen.oeffnenMeldung(standFuer('fertig', { angenommen: true }))
+    assert.ok(meldung)
+    assert.equal(aktionen.meldungDarfAblaufen(meldung, offen), offen)
+  }
+})
+
+test('Verdrahtung: Kachel besitzt Abfrage/Cleanup und Liste erhält Zustände und reine Helfer', () => {
   const src = readFileSync(new URL('../src/features/kaffeeKachel/BereitListe.tsx', import.meta.url), 'utf8')
   const parent = readFileSync(new URL('../src/features/kaffeeKachel/KaffeeKachel.tsx', import.meta.url), 'utf8')
-  assert.match(src, /new OeffnenAbfrage\(/); assert.match(src, /\.start\(zeile\)/); assert.match(src, /\.stop\(\)/)
-  assert.match(src, /kaffeeKachel.bereit.oeffnen/); assert.match(src, /disabled=/); assert.match(src, /onEnde/)
-  assert.doesNotMatch(src, /listBeans|listBeanBatches|setWorkflow|createProfile|updateProfile|grinderSetting|structuredClone|\.at\(/)
-  assert.match(parent, /<BereitListe/); assert.match(parent, /stand\.bereit/); assert.match(parent, /onEnde=\{laden\}/)
-  assert.equal(de['kaffeeKachel.bereit.berechnet'], 'Profil wird berechnet …')
-  assert.equal(de['kaffeeKachel.bereit.keinProfil'], 'kein Profil – Alternative wählen')
+  assert.doesNotMatch(src, /OeffnenAbfrage|useEffect|useState/)
+  assert.match(parent, /new OeffnenAbfrage\(/)
+  assert.match(parent, /neu\.stop\(\)/)
+  assert.ok(parent.includes('meldungDarfAblaufen(meldung, offen)'))
+  assert.ok(parent.includes('[meldung, meldungLaeuftAb]'))
+  assert.match(parent, /nachladen\(stand\)/)
+  assert.match(parent, /setMeldung\(oeffnenMeldung\(stand\)\)/)
+  assert.ok(parent.includes('staende={oeffnenStaende}'))
+  assert.ok(parent.includes('onOeffnen={oeffnen}'))
+  for (const helfer of ['hinweisKey', 'sichtbareBereitZeilen', 'oeffnenGesperrt', 'plural']) assert.ok(src.includes(`${helfer}(`))
 })

@@ -4,11 +4,13 @@ import { useStableEvent } from '../../utils/useStableEvent.ts'
 import { getKaffeeStoreValue, listBeanBatches, listBeans } from '../newCoffee/newCoffeeApi.ts'
 import type { KachelOption, KachelZeile } from './kaffeeKachelData.ts'
 import {
-  ausblendenBereinigen, automatischAktualisieren, bannerKeys, chargeWaehlen, dosisErtragText, kachelLaden, ladefehlerMeldung, meldungText, optionAnzeige, optionDetails, pillAttribute,
-  optionWaehlen, profilWaehlen, sichtbareOptionen, standardSetzen, type AktionsErgebnis, type KachelQuellen, type KachelStand, type Meldung,
+  ausblendenBereinigen, automatischAktualisieren, bannerKeys, chargeWaehlen, dosisErtragText, kachelLaden, ladefehlerMeldung, meldungDarfAblaufen, meldungText, optionAnzeige, optionDetails, pillAttribute,
+  oeffnenMeldung, optionWaehlen, profilWaehlen, sichtbareOptionen, standardSetzen, type AktionsErgebnis, type KachelQuellen, type KachelStand, type Meldung,
 } from './kaffeeKachelActions.ts'
 import { kaffeeSyncApi } from './kaffeeSyncApi.ts'
 import { BereitListe } from './BereitListe.tsx'
+import { nachladen, OeffnenAbfrage } from './bereit.ts'
+import type { BereitZeile, OeffnenStand } from './bereit.ts'
 import './kaffeeKachel.css'
 
 const QUELLEN: KachelQuellen = { listBeanBatches, listBeans, leseSpiegel: (key) => getKaffeeStoreValue<unknown>(key) }
@@ -32,6 +34,9 @@ export function KaffeeKachel() {
   const ladeNr = useRef(0)
   const gemountet = useRef(true)
   const laufend = useRef(false)
+  const abfrage = useRef<OeffnenAbfrage | null>(null)
+  const [oeffnenStaende, setOeffnenStaende] = useState<ReadonlyMap<string, OeffnenStand>>(() => new Map())
+  const [oeffnenLaeuft, setOeffnenLaeuft] = useState(false)
 
   // Only the latest load may update the state; an older, slower answer is dropped.
   const laden = useStableEvent(async () => {
@@ -49,6 +54,28 @@ export function KaffeeKachel() {
     }
   })
 
+  const beendet = useStableEvent((stand: OeffnenStand) => {
+    setMeldung(oeffnenMeldung(stand))
+    if (nachladen(stand)) void laden()
+  })
+
+  // The query belongs to the tile, so closing the panel preserves polling, feedback and tap locks.
+  useEffect(() => {
+    const neu = new OeffnenAbfrage(kaffeeSyncApi, () => getKaffeeStoreValue<unknown>('profile'), (stand) => {
+      setOeffnenStaende((alt) => new Map(alt).set(stand.zeile.decaidBatchId, stand))
+      setOeffnenLaeuft(stand.zustand === 'berechnet')
+    }, beendet)
+    abfrage.current = neu
+    return () => {
+      neu.stop()
+      abfrage.current = null
+    }
+  }, [beendet])
+
+  const oeffnen = (zeile: BereitZeile) => {
+    if (abfrage.current?.start(zeile)) setMeldung(null)
+  }
+
   useEffect(() => {
     gemountet.current = true
     void laden()
@@ -59,11 +86,12 @@ export function KaffeeKachel() {
     }
   }, [laden])
 
+  const meldungLaeuftAb = meldungDarfAblaufen(meldung, offen)
   useEffect(() => {
-    if (!meldung) return
+    if (!meldungLaeuftAb) return
     const timer = window.setTimeout(() => setMeldung(null), MELDUNG_MS)
     return () => window.clearTimeout(timer)
-  }, [meldung])
+  }, [meldung, meldungLaeuftAb])
 
   const ausfuehren = async (id: string, lauf: () => Promise<AktionsErgebnis>) => {
     // A ref, not the state, guards against a fast double tap before the next render.
@@ -158,7 +186,8 @@ export function KaffeeKachel() {
       {!stand && !ladefehler && <p className="kaffee-kachel__leer">{t('kaffeeKachel.loading')}</p>}
       {stand && zeilen.length === 0 && <p className="kaffee-kachel__leer">{t('kaffeeKachel.empty')}</p>}
       {zeilen.length > 0 && <ul className="kaffee-kachel__liste">{zeilen.map(zeileAnzeigen)}</ul>}
-      {stand && <BereitListe zeilen={stand.bereit} onEnde={laden} />}
+      {stand && <BereitListe zeilen={stand.bereit} staende={oeffnenStaende} laufend={oeffnenLaeuft}
+        geoeffneteIds={new Set(zeilen.map((zeile) => zeile.decaidBatchId))} onOeffnen={oeffnen} />}
     </section>}
   </div>
 }

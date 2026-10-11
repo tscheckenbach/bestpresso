@@ -92,6 +92,41 @@ export interface OeffnenStand {
   hinweis?: ReturnType<typeof oeffnenFehlerKey> | 'kaffeeKachel.bereit.zeitAbgelaufen'
 }
 
+export function hinweisKey(stand: OeffnenStand | undefined) {
+  if (stand?.hinweis) return stand.hinweis
+  switch (stand?.zustand) {
+    case 'berechnet': return 'kaffeeKachel.bereit.berechnet'
+    case 'fertig': return 'kaffeeKachel.bereit.fertig'
+    case 'kein_profil': return 'kaffeeKachel.bereit.keinProfil'
+    default: return null
+  }
+}
+
+/** Keep feedback while calculating even if openDate arrives before the profile mirror. */
+export function sichtbareBereitZeilen(zeilen: readonly BereitZeile[], staende: ReadonlyMap<string, OeffnenStand>,
+  geoeffneteIds: ReadonlySet<string>): BereitZeile[] {
+  const sichtbar = new Map<string, BereitZeile>()
+  for (const zeile of zeilen) {
+    const stand = staende.get(zeile.decaidBatchId)
+    // A confirmed opening can precede the refreshed batch snapshot.
+    if (stand?.angenommen && (stand.zustand === 'fertig' || stand.zustand === 'kein_profil')) continue
+    if (!geoeffneteIds.has(zeile.decaidBatchId)) sichtbar.set(zeile.decaidBatchId, zeile)
+  }
+  for (const [id, stand] of staende) if (stand.zustand === 'berechnet') sichtbar.set(id, stand.zeile)
+  return [...sichtbar.values()]
+}
+
+export function oeffnenGesperrt(stand: OeffnenStand | undefined, laufend: boolean): boolean {
+  return laufend || stand?.zustand === 'berechnet' || stand?.angenommen === true
+    || stand?.hinweis === 'kaffeeKachel.bereit.zeitAbgelaufen' || stand?.hinweis === 'kaffeeKachel.bereit.schonGeoeffnet'
+}
+
+export function nachladen(stand: OeffnenStand): boolean {
+  return (stand.angenommen && (stand.zustand === 'fertig' || stand.zustand === 'kein_profil'))
+    || stand.hinweis === 'kaffeeKachel.bereit.schonGeoeffnet' || stand.hinweis === 'kaffeeKachel.bereit.chargeUnbekannt'
+    || stand.hinweis === 'kaffeeKachel.bereit.zeitAbgelaufen'
+}
+
 export const OEFFNEN_TAKT_MS = 3000
 export const OEFFNEN_GRENZE_MS = 180000
 const statusLesen = (wert: unknown): OeffnenLauf | undefined => {
@@ -193,6 +228,8 @@ export class OeffnenAbfrage {
       if (!gueltig()) return
       const id = antwort.ok ? antwort.daten.charge_id : undefined
       if (!antwort.ok || antwort.status !== 202 || !(text(id) || (typeof id === 'number' && Number.isFinite(id)))) {
+        // A stale snapshot must not allow opening an already opened batch again while reloading.
+        if (!antwort.ok && antwort.fehler === SYNC_FEHLER.schonGeoeffnet) this.angenommen.add(zeile.decaidBatchId)
         melden('fehler', oeffnenFehlerKey(antwort))
         return
       }
