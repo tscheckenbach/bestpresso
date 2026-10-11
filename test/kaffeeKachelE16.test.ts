@@ -113,6 +113,7 @@ test('B2: all tile actions translate all known plugin errors and never display r
     ['option veraltet', 'kaffeeKachel.meldung.optionVeraltet'],
     ['option bereits angewandt', 'kaffeeKachel.meldung.optionBereitsAngewandt'],
     ['option unbekannt', 'kaffeeKachel.meldung.optionUnbekannt'],
+    ['wahl ueberholt', 'kaffeeKachel.meldung.wahlUeberholt'],
     ['laeuft', 'kaffeeKachel.meldung.laeuft'],
     ['ausgang voll', 'kaffeeKachel.meldung.ausgangVoll'],
     ['speicher noch nicht gelesen', 'kaffeeKachel.meldung.speicherNochNichtGelesen'],

@@ -7,6 +7,7 @@ import { kachelZeilen, spiegelNormalisieren, type KachelOption, type KachelOptio
 import { SYNC_FEHLER, type KaffeeSyncApi, type SyncErgebnis } from './kaffeeSyncApi.ts'
 import { bereiteChargen, hinweisKey } from './bereit.ts'
 import type { BereitZeile, OeffnenStand } from './bereit.ts'
+import { aktuelleProfilwahl, neueProfilwahl } from './profilwahlSitzung.ts'
 
 export type MeldungTon = 'erfolg' | 'hinweis' | 'fehler'
 
@@ -18,6 +19,7 @@ export type Meldung =
     key: 'kaffeeKachel.meldung.vorgemerkt' | 'kaffeeKachel.meldung.profilNichtGefunden' | 'kaffeeKachel.meldung.kaffeeOhneProfil'
       | 'kaffeeKachel.meldung.optionVeraltet' | 'kaffeeKachel.meldung.optionBereitsAngewandt' | 'kaffeeKachel.meldung.optionUnbekannt'
       | 'kaffeeKachel.meldung.laeuft' | 'kaffeeKachel.meldung.ausgangVoll' | 'kaffeeKachel.meldung.fehler'
+      | 'kaffeeKachel.meldung.wahlUeberholt'
       | 'kaffeeKachel.meldung.bohneNichtGefunden' | 'kaffeeKachel.bereit.analyseLaeuft'
       | 'kaffeeKachel.meldung.netz' | 'kaffeeKachel.meldung.speicherNochNichtGelesen'
       | 'kaffeeKachel.meldung.gewaehltOhneTitel' | 'kaffeeKachel.meldung.wiederholen' | 'kaffeeKachel.loadError'
@@ -55,6 +57,7 @@ function fehlerMeldung(ergebnis: Extract<SyncErgebnis, { ok: false }>): Meldung 
     case SYNC_FEHLER.profilNichtGefunden: return { ton: 'hinweis', key: 'kaffeeKachel.meldung.profilNichtGefunden' }
     case SYNC_FEHLER.kaffeeOhneProfil: return { ton: 'hinweis', key: 'kaffeeKachel.meldung.kaffeeOhneProfil' }
     case SYNC_FEHLER.optionVeraltet: return { ton: 'hinweis', key: 'kaffeeKachel.meldung.optionVeraltet' }
+    case SYNC_FEHLER.wahlUeberholt: return { ton: 'hinweis', key: 'kaffeeKachel.meldung.wahlUeberholt' }
     case SYNC_FEHLER.optionBereitsAngewandt: return { ton: 'hinweis', key: 'kaffeeKachel.meldung.optionBereitsAngewandt' }
     case SYNC_FEHLER.artUngueltig:
     case SYNC_FEHLER.optionUnbekannt: return { ton: 'hinweis', key: 'kaffeeKachel.meldung.optionUnbekannt' }
@@ -115,17 +118,16 @@ export async function standardSetzen(api: KaffeeSyncApi, zeile: KachelZeile, tit
 /** Tap on a suggestion of the advice. */
 export async function optionWaehlen(api: KaffeeSyncApi, zeile: KachelZeile, option: KachelOption): Promise<AktionsErgebnis> {
   if (!zeile.optionen) return { meldung: { ton: 'hinweis', key: 'kaffeeKachel.meldung.optionUnbekannt' } }
+  const wahl = option.art === 'wiederholen' ? aktuelleProfilwahl() : neueProfilwahl()
   // Establish the row's coffee and the advice's working profile before changing global settings.
   // Repeating is a tablet no-op and must not switch coffee or profile.
   if (option.art !== 'wiederholen') {
     const titel = option.profilTitel ?? zeile.default?.titel
-    const auswahl = titel === zeile.default?.titel || titel === undefined
-      ? await api.kachelWaehlen(zeile.decaidBatchId)
-      : await api.kachelWaehlen(zeile.decaidBatchId, titel)
+    const auswahl = await api.kachelWaehlen(zeile.decaidBatchId, titel === zeile.default?.titel ? undefined : titel, wahl)
     if (!auswahl.ok || auswahl.eingereiht) return waehlenErgebnis(auswahl, titel)
   }
   const analyse = String(zeile.optionen.analyseId)
-  const ergebnis = await api.optionAnwenden(zeile.optionen.analyseId, option.nr)
+  const ergebnis = await api.optionAnwenden(zeile.optionen.analyseId, option.nr, wahl)
   // Once applied (or queued) the analysis must not be offered again, or a second tap would re-apply it.
   if (ergebnis.ok) return {
     meldung: option.art === 'wiederholen'

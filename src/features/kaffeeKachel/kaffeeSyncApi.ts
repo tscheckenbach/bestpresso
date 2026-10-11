@@ -6,6 +6,7 @@
 // same URL scheme as `callPluginEndpoint`, and returns `{ok:false, fehler}` instead of throwing.
 // `resolveApiBase()` also keeps the module importable under plain Node for the unit tests.
 import { resolveApiBase } from '../newCoffee/newCoffeeApi.ts'
+import { neueProfilwahl, ProfilwahlUeberholt, profilwahlSchreiben } from './profilwahlSitzung.ts'
 
 export const KAFFEE_SYNC_PLUGIN_ID = 'kaffee-sync.reaplugin'
 
@@ -16,6 +17,7 @@ export const SYNC_FEHLER = {
   optionUnbekannt: 'option unbekannt',
   optionVeraltet: 'option veraltet',
   optionBereitsAngewandt: 'option bereits angewandt',
+  wahlUeberholt: 'wahl ueberholt',
   laeuft: 'laeuft',
   ausgangVoll: 'ausgang voll',
   speicherNochNichtGelesen: 'speicher noch nicht gelesen',
@@ -80,9 +82,9 @@ function fehlerText(status: number, daten: SyncDaten | null) {
   return `http ${status}`
 }
 
-async function senden(endpoint: string, body: SyncDaten): Promise<SyncErgebnis> {
+async function senden(endpoint: string, body: SyncDaten, timeoutMs = TIMEOUT_MS): Promise<SyncErgebnis> {
   const controller = new AbortController()
-  const timer = setTimeout(() => controller.abort(), TIMEOUT_MS)
+  const timer = setTimeout(() => controller.abort(), timeoutMs)
   let response: Response
   try {
     response = await fetch(`${resolveApiBase()}/plugins/${encodeURIComponent(KAFFEE_SYNC_PLUGIN_ID)}/${encodeURIComponent(endpoint)}`, {
@@ -104,15 +106,24 @@ async function senden(endpoint: string, body: SyncDaten): Promise<SyncErgebnis> 
     : { ok: false, status: response.status, fehler: fehlerText(response.status, null) }
 }
 
+async function wahlSenden(wahl: number, endpoint: string, body: SyncDaten): Promise<SyncErgebnis> {
+  try {
+    return await profilwahlSchreiben(wahl, () => senden(endpoint, body))
+  } catch (error) {
+    if (error instanceof ProfilwahlUeberholt) return { ok: false, status: 409, fehler: SYNC_FEHLER.wahlUeberholt }
+    throw error
+  }
+}
+
 /** Tap on a batch (no title: the coffee's default) or on a profile from the "Profil" choice (with title). */
-export const kachelWaehlen = (decaidBatchId: string, profilTitel?: string) =>
-  senden('kachel-waehlen', profilTitel === undefined ? { decaid_batch_id: decaidBatchId } : { decaid_batch_id: decaidBatchId, profil_titel: profilTitel })
+export const kachelWaehlen = (decaidBatchId: string, profilTitel?: string, wahl = neueProfilwahl()) =>
+  wahlSenden(wahl, 'kachel-waehlen', profilTitel === undefined ? { decaid_batch_id: decaidBatchId } : { decaid_batch_id: decaidBatchId, profil_titel: profilTitel })
 
 export const alsStandard = (decaidBeanId: string, profilTitel: string, grund?: string) =>
   senden('als-standard', grund === undefined ? { decaid_bean_id: decaidBeanId, profil_titel: profilTitel } : { decaid_bean_id: decaidBeanId, profil_titel: profilTitel, grund })
 
-export const optionAnwenden = (analyseId: number | string, optionNr: number) =>
-  senden('option-anwenden', { analyse_id: analyseId, option_nr: optionNr })
+export const optionAnwenden = (analyseId: number | string, optionNr: number, wahl = neueProfilwahl()) =>
+  wahlSenden(wahl, 'option-anwenden', { analyse_id: analyseId, option_nr: optionNr })
 
 export const profilGespeichert = (body: ProfilGespeichertBody) => senden('profil-gespeichert', { ...body })
 
@@ -125,7 +136,7 @@ export const chargeOeffnen = (decaidBatchId: string, datum?: string) =>
 export const oeffnenStatus = (chargeId: number | string) => senden('oeffnen-status', { charge_id: chargeId })
 
 /** Cancels automatic opening selections and drains already running plugin workflow writes. */
-export const nutzerWahl = () => senden('nutzer-wahl', {})
+export const nutzerWahl = () => senden('nutzer-wahl', {}, 1000)
 
 export const kaffeeSyncApi = { kachelWaehlen, alsStandard, optionAnwenden, profilGespeichert, neueSorte, chargeOeffnen, oeffnenStatus }
 export type KaffeeSyncApi = typeof kaffeeSyncApi

@@ -52,6 +52,7 @@ export const kaffeeKachelDe = {
   'kaffeeKachel.meldung.kaffeeOhneProfil': 'Kein Profil für diesen Kaffee hinterlegt',
   'kaffeeKachel.meldung.standardGesetzt': '{title} ist jetzt Standard',
   'kaffeeKachel.meldung.optionAngewandt': 'Angewandt: {title}',
+  'kaffeeKachel.meldung.wahlUeberholt': 'Eine neuere Auswahl hat diese Aktion abgelöst.',
   'kaffeeKachel.meldung.optionVeraltet': 'Profil hat sich geändert, neu vorschlagen',
   'kaffeeKachel.meldung.optionBereitsAngewandt': 'Dieser Vorschlag wurde bereits angewandt',
   'kaffeeKachel.meldung.optionUnbekannt': 'Dieser Vorschlag ist nicht mehr verfügbar',

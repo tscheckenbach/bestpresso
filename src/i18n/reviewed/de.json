@@ -5268,5 +5268,9 @@
   "kaffeeKachel.menuDescription": {
     "source": "Opened coffees, profiles and ready batches.",
     "translation": "Geöffnete Kaffees, Profile und bereitliegende Chargen."
+  },
+  "kaffeeKachel.meldung.wahlUeberholt": {
+    "source": "A newer selection has superseded this action.",
+    "translation": "Eine neuere Auswahl hat diese Aktion abgelöst."
   }
 }
