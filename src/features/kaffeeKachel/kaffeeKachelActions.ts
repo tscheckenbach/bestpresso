@@ -12,12 +12,14 @@ export type MeldungTon = 'erfolg' | 'hinweis' | 'fehler'
 
 export type Meldung =
   | { ton: MeldungTon; key: 'kaffeeKachel.meldung.gewaehlt' | 'kaffeeKachel.meldung.standardGesetzt' | 'kaffeeKachel.meldung.optionAngewandt'; titel: string }
-  | { ton: MeldungTon; key: 'kaffeeKachel.meldung.fehler'; detail: string }
   | {
     ton: MeldungTon
     key: 'kaffeeKachel.meldung.vorgemerkt' | 'kaffeeKachel.meldung.profilNichtGefunden' | 'kaffeeKachel.meldung.kaffeeOhneProfil'
       | 'kaffeeKachel.meldung.optionVeraltet' | 'kaffeeKachel.meldung.optionBereitsAngewandt' | 'kaffeeKachel.meldung.optionUnbekannt'
-      | 'kaffeeKachel.meldung.laeuft' | 'kaffeeKachel.meldung.ausgangVoll'
+      | 'kaffeeKachel.meldung.laeuft' | 'kaffeeKachel.meldung.ausgangVoll' | 'kaffeeKachel.meldung.fehler'
+      | 'kaffeeKachel.meldung.netz' | 'kaffeeKachel.meldung.speicherNochNichtGelesen'
+      | 'kaffeeKachel.meldung.gewaehltOhneTitel' | 'kaffeeKachel.meldung.wiederholen' | 'kaffeeKachel.loadError'
+      | 'kaffeeKachel.bereit.chargeUnbekannt' | 'kaffeeKachel.bereit.schonGeoeffnet' | 'kaffeeKachel.bereit.dienstNichtErreichbar'
   }
 
 export interface AktionsErgebnis {
@@ -28,23 +30,45 @@ export interface AktionsErgebnis {
 
 export function meldungText(meldung: Meldung): string {
   if ('titel' in meldung) return t(meldung.key, { title: meldung.titel })
-  if ('detail' in meldung) return t(meldung.key, { detail: meldung.detail })
   return t(meldung.key)
 }
 
-const allgemeinerFehler = (ergebnis: Extract<SyncErgebnis, { ok: false }>): Meldung => ({ ton: 'fehler', key: 'kaffeeKachel.meldung.fehler', detail: ergebnis.fehler })
+/** All tile actions share the mapping; raw plugin/Decaid text is never rendered. */
+function fehlerMeldung(ergebnis: Extract<SyncErgebnis, { ok: false }>): Meldung {
+  switch (ergebnis.fehler) {
+    case SYNC_FEHLER.profilNichtGefunden: return { ton: 'hinweis', key: 'kaffeeKachel.meldung.profilNichtGefunden' }
+    case SYNC_FEHLER.kaffeeOhneProfil: return { ton: 'hinweis', key: 'kaffeeKachel.meldung.kaffeeOhneProfil' }
+    case SYNC_FEHLER.optionVeraltet: return { ton: 'hinweis', key: 'kaffeeKachel.meldung.optionVeraltet' }
+    case SYNC_FEHLER.optionBereitsAngewandt: return { ton: 'hinweis', key: 'kaffeeKachel.meldung.optionBereitsAngewandt' }
+    case SYNC_FEHLER.optionUnbekannt: return { ton: 'hinweis', key: 'kaffeeKachel.meldung.optionUnbekannt' }
+    case SYNC_FEHLER.laeuft: return { ton: 'hinweis', key: 'kaffeeKachel.meldung.laeuft' }
+    case SYNC_FEHLER.ausgangVoll: return { ton: 'fehler', key: 'kaffeeKachel.meldung.ausgangVoll' }
+    case SYNC_FEHLER.speicherNochNichtGelesen: return { ton: 'hinweis', key: 'kaffeeKachel.meldung.speicherNochNichtGelesen' }
+    case SYNC_FEHLER.netz: return { ton: 'fehler', key: 'kaffeeKachel.meldung.netz' }
+    case SYNC_FEHLER.chargeUnbekannt: return { ton: 'hinweis', key: 'kaffeeKachel.bereit.chargeUnbekannt' }
+    case SYNC_FEHLER.schonGeoeffnet: return { ton: 'hinweis', key: 'kaffeeKachel.bereit.schonGeoeffnet' }
+    case SYNC_FEHLER.dienstNichtErreichbar: return { ton: 'fehler', key: 'kaffeeKachel.bereit.dienstNichtErreichbar' }
+    default:
+      console.warn('Coffee tile action failed', ergebnis.fehler)
+      return { ton: 'fehler', key: 'kaffeeKachel.meldung.fehler' }
+  }
+}
+
+export function ladefehlerMeldung(error: unknown): Meldung {
+  console.warn('Coffee tile loading failed', error)
+  return { ton: 'fehler', key: 'kaffeeKachel.loadError' }
+}
 const vorgemerkt: Meldung = { ton: 'hinweis', key: 'kaffeeKachel.meldung.vorgemerkt' }
 
 function waehlenErgebnis(ergebnis: SyncErgebnis, titel: string | undefined): AktionsErgebnis {
   if (ergebnis.ok) {
     if (ergebnis.eingereiht) return { meldung: vorgemerkt }
-    const gesetzt = typeof ergebnis.daten.profil_titel === 'string' && ergebnis.daten.profil_titel ? ergebnis.daten.profil_titel : titel ?? ''
-    return { meldung: { ton: 'erfolg', key: 'kaffeeKachel.meldung.gewaehlt', titel: gesetzt } }
+    const gesetzt = typeof ergebnis.daten.profil_titel === 'string' && ergebnis.daten.profil_titel.trim() ? ergebnis.daten.profil_titel : titel
+    return { meldung: gesetzt?.trim()
+      ? { ton: 'erfolg', key: 'kaffeeKachel.meldung.gewaehlt', titel: gesetzt }
+      : { ton: 'erfolg', key: 'kaffeeKachel.meldung.gewaehltOhneTitel' } }
   }
-  // Nothing was set on the tablet in either 404 case; the tile only explains why (R-S4).
-  if (ergebnis.fehler === SYNC_FEHLER.profilNichtGefunden) return { meldung: { ton: 'hinweis', key: 'kaffeeKachel.meldung.profilNichtGefunden' } }
-  if (ergebnis.fehler === SYNC_FEHLER.kaffeeOhneProfil) return { meldung: { ton: 'hinweis', key: 'kaffeeKachel.meldung.kaffeeOhneProfil' } }
-  return { meldung: allgemeinerFehler(ergebnis) }
+  return { meldung: fehlerMeldung(ergebnis) }
 }
 
 /** Tap on a row: set this batch with its coffee's default profile. */
@@ -52,8 +76,9 @@ export async function chargeWaehlen(api: KaffeeSyncApi, zeile: KachelZeile): Pro
   return waehlenErgebnis(await api.kachelWaehlen(zeile.decaidBatchId), zeile.default?.titel)
 }
 
-/** Choice from the "Profil" list (default or an alternative); the plugin records `alternative_probiert`. */
+/** Only alternatives carry a title, so choosing the default never records `alternative_probiert`. */
 export async function profilWaehlen(api: KaffeeSyncApi, zeile: KachelZeile, titel: string): Promise<AktionsErgebnis> {
+  if (titel === zeile.default?.titel) return chargeWaehlen(api, zeile)
   return waehlenErgebnis(await api.kachelWaehlen(zeile.decaidBatchId, titel), titel)
 }
 
@@ -61,8 +86,7 @@ export async function profilWaehlen(api: KaffeeSyncApi, zeile: KachelZeile, tite
 export async function standardSetzen(api: KaffeeSyncApi, zeile: KachelZeile, titel: string): Promise<AktionsErgebnis> {
   const ergebnis = await api.alsStandard(zeile.decaidBeanId, titel)
   if (ergebnis.ok) return { meldung: ergebnis.eingereiht ? vorgemerkt : { ton: 'erfolg', key: 'kaffeeKachel.meldung.standardGesetzt', titel } }
-  if (ergebnis.fehler === SYNC_FEHLER.ausgangVoll) return { meldung: { ton: 'fehler', key: 'kaffeeKachel.meldung.ausgangVoll' } }
-  return { meldung: allgemeinerFehler(ergebnis) }
+  return { meldung: fehlerMeldung(ergebnis) }
 }
 
 /** Tap on a suggestion of the advice. */
@@ -71,14 +95,13 @@ export async function optionWaehlen(api: KaffeeSyncApi, zeile: KachelZeile, opti
   const analyse = String(zeile.optionen.analyseId)
   const ergebnis = await api.optionAnwenden(zeile.optionen.analyseId, option.nr)
   // Once applied (or queued) the analysis must not be offered again, or a second tap would re-apply it.
-  if (ergebnis.ok) return { meldung: ergebnis.eingereiht ? vorgemerkt : { ton: 'erfolg', key: 'kaffeeKachel.meldung.optionAngewandt', titel: option.titelKurz }, ausblenden: analyse }
-  switch (ergebnis.fehler) {
-    case SYNC_FEHLER.optionBereitsAngewandt: return { meldung: { ton: 'hinweis', key: 'kaffeeKachel.meldung.optionBereitsAngewandt' }, ausblenden: analyse }
-    case SYNC_FEHLER.optionVeraltet: return { meldung: { ton: 'hinweis', key: 'kaffeeKachel.meldung.optionVeraltet' } }
-    case SYNC_FEHLER.optionUnbekannt: return { meldung: { ton: 'hinweis', key: 'kaffeeKachel.meldung.optionUnbekannt' } }
-    case SYNC_FEHLER.laeuft: return { meldung: { ton: 'hinweis', key: 'kaffeeKachel.meldung.laeuft' } }
-    default: return { meldung: allgemeinerFehler(ergebnis) }
+  if (ergebnis.ok) return {
+    meldung: option.art === 'wiederholen'
+      ? { ton: ergebnis.eingereiht ? 'hinweis' : 'erfolg', key: 'kaffeeKachel.meldung.wiederholen' }
+      : ergebnis.eingereiht ? vorgemerkt : { ton: 'erfolg', key: 'kaffeeKachel.meldung.optionAngewandt', titel: option.titelKurz },
+    ausblenden: analyse,
   }
+  return { meldung: fehlerMeldung(ergebnis), ...(ergebnis.fehler === SYNC_FEHLER.optionBereitsAngewandt ? { ausblenden: analyse } : {}) }
 }
 
 export type BannerKey = 'kaffeeKachel.banner.pausiert' | 'kaffeeKachel.banner.warnung'
@@ -88,6 +111,18 @@ export function bannerKeys(claude: ProfilSpiegel['claude'] | undefined): BannerK
   if (claude?.pausiert === true) keys.push('kaffeeKachel.banner.pausiert')
   if (claude?.warnung === true) keys.push('kaffeeKachel.banner.warnung')
   return keys
+}
+
+/** Accessible warning text remains available while the panel is closed. */
+export function pillAttribute(offen: boolean, claude: ProfilSpiegel['claude'] | undefined): { 'aria-label': string; title: string } {
+  const text = [t(offen ? 'kaffeeKachel.close' : 'kaffeeKachel.open'), ...bannerKeys(claude).map((key) => t(key))].join(' · ')
+  return { 'aria-label': text, title: text }
+}
+
+/** Repeat advice has a local title; all other kinds retain their service title, including future kinds. */
+export function optionAnzeige(option: KachelOption): { titelKey: 'kaffeeKachel.option.wiederholen' | null; titel: string; begruendung: string | null } {
+  const titelKey = option.art === 'wiederholen' ? 'kaffeeKachel.option.wiederholen' : null
+  return { titelKey, titel: titelKey ? t(titelKey) : option.titelKurz, begruendung: option.begruendung }
 }
 
 /** The row's options unless their analysis was applied locally and is still mirrored. */

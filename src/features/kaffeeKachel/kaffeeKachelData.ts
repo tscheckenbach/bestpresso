@@ -20,7 +20,8 @@ export interface SpiegelProfil {
 /** Option element for `ausloeser='shot'` (T1-E9); `profil_titel` is the working profile it targets (T1-E6). */
 export interface SpiegelOption {
   nr?: number
-  art?: 'profil_aenderung' | 'profilwechsel' | 'workflow'
+  /** Includes `wiederholen` (E16); future kinds are accepted defensively. */
+  art?: string
   titel_kurz?: string
   aenderungen?: { schritt?: number | string; feld?: string; alt?: unknown; neu?: unknown }[]
   ziel_profil_titel?: string | null
@@ -59,6 +60,7 @@ export interface KachelOption {
   nr: number
   art: string | null
   titelKurz: string
+  begruendung: string | null
   /** 0..1, or null when the advice gave none (then no percentage is shown). */
   konfidenz: number | null
   erwartung: { zeit_s: number | null; geschmack: string | null; ey: number | null } | null
@@ -123,7 +125,8 @@ function kachelProfil(roh: unknown): KachelProfil | null {
 function kachelOption(roh: unknown, index: number): KachelOption | null {
   if (!istObjekt(roh)) return null
   const titelKurz = textOderNull(roh.titel_kurz)
-  if (!titelKurz) return null
+  // Repeat has a translated title; unknown kinds need a service title to remain usable.
+  if (!titelKurz && roh.art !== 'wiederholen') return null
   const konfidenz = typeof roh.konfidenz === 'number' && Number.isFinite(roh.konfidenz) && roh.konfidenz >= 0 && roh.konfidenz <= 1 ? roh.konfidenz : null
   const erwartung = istObjekt(roh.erwartung)
     ? { zeit_s: zahlOderNull(roh.erwartung.zeit_s), geschmack: textOderNull(roh.erwartung.geschmack), ey: zahlOderNull(roh.erwartung.ey) }
@@ -132,7 +135,8 @@ function kachelOption(roh: unknown, index: number): KachelOption | null {
   return {
     nr: optionNr(roh, index),
     art: textOderNull(roh.art),
-    titelKurz,
+    titelKurz: titelKurz ?? '',
+    begruendung: textOderNull(roh.begruendung),
     konfidenz,
     erwartung: hatErwartung ? erwartung : null,
     profilTitel: textOderNull(roh.profil_titel),

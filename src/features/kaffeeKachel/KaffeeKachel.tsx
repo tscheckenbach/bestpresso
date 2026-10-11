@@ -4,7 +4,7 @@ import { useStableEvent } from '../../utils/useStableEvent.ts'
 import { getKaffeeStoreValue, listBeanBatches, listBeans } from '../newCoffee/newCoffeeApi.ts'
 import type { KachelOption, KachelZeile } from './kaffeeKachelData.ts'
 import {
-  ausblendenBereinigen, automatischAktualisieren, bannerKeys, chargeWaehlen, dosisErtragText, kachelLaden, meldungText, optionDetails,
+  ausblendenBereinigen, automatischAktualisieren, bannerKeys, chargeWaehlen, dosisErtragText, kachelLaden, ladefehlerMeldung, meldungText, optionAnzeige, optionDetails, pillAttribute,
   optionWaehlen, profilWaehlen, sichtbareOptionen, standardSetzen, type AktionsErgebnis, type KachelQuellen, type KachelStand, type Meldung,
 } from './kaffeeKachelActions.ts'
 import { kaffeeSyncApi } from './kaffeeSyncApi.ts'
@@ -24,7 +24,7 @@ const datum = (wert: Date) => dateFormatter({ day: 'numeric', month: 'short' }).
 export function KaffeeKachel() {
   const [offen, setOffen] = useState(false)
   const [stand, setStand] = useState<KachelStand | null>(null)
-  const [ladefehler, setLadefehler] = useState<string | null>(null)
+  const [ladefehler, setLadefehler] = useState<Meldung | null>(null)
   const [aktion, setAktion] = useState<string | null>(null)
   const [meldung, setMeldung] = useState<Meldung | null>(null)
   const [ausgeblendet, setAusgeblendet] = useState<ReadonlySet<string>>(() => new Set())
@@ -45,7 +45,7 @@ export function KaffeeKachel() {
       if (neu.spiegelGelesen) setAusgeblendet((alt) => ausblendenBereinigen(alt, neu.zeilen))
     } catch (error) {
       if (!gemountet.current || nr !== ladeNr.current) return
-      setLadefehler(error instanceof Error ? error.message : String(error))
+      setLadefehler(ladefehlerMeldung(error))
     }
   })
 
@@ -103,9 +103,11 @@ export function KaffeeKachel() {
 
   const optionKnopf = (zeile: KachelZeile, option: KachelOption) => {
     const details = optionDetails(option)
+    const anzeige = optionAnzeige(option)
     return <button key={option.nr} type="button" className="kaffee-kachel__option" disabled={beschaeftigt}
       onClick={() => void ausfuehren(`option:${zeile.decaidBatchId}:${option.nr}`, () => optionWaehlen(kaffeeSyncApi, zeile, option))}>
-      <strong>{option.titelKurz}</strong>
+      <strong>{anzeige.titel}</strong>
+      {anzeige.begruendung && <span>{anzeige.begruendung}</span>}
       {details.length > 0 && <span>{details.join(' · ')}</span>}
     </button>
   }
@@ -140,7 +142,7 @@ export function KaffeeKachel() {
 
   return <div className="kaffee-kachel">
     <button type="button" className={`kaffee-kachel__toggle${banner.length ? ' kaffee-kachel__toggle--warnung' : ''}`}
-      aria-expanded={offen} aria-controls="kaffee-kachel-panel" aria-label={offen ? t('kaffeeKachel.close') : t('kaffeeKachel.open')}
+      aria-expanded={offen} aria-controls="kaffee-kachel-panel" {...pillAttribute(offen, stand?.claude)}
       onClick={() => setOffen(!offen)}>
       <span>{t('kaffeeKachel.title')}</span>
       {stand && zeilen.length + stand.bereit.length > 0 && <span className="kaffee-kachel__anzahl">{zeilen.length + stand.bereit.length}</span>}
@@ -152,7 +154,7 @@ export function KaffeeKachel() {
       </header>
       {banner.map((key) => <p key={key} className="kaffee-kachel__banner" role="status">{t(key)}</p>)}
       {meldung && <p className={`kaffee-kachel__meldung kaffee-kachel__meldung--${meldung.ton}`} role={meldung.ton === 'fehler' ? 'alert' : 'status'}>{meldungText(meldung)}</p>}
-      {ladefehler && <p className="kaffee-kachel__meldung kaffee-kachel__meldung--fehler" role="alert">{t('kaffeeKachel.loadError', { detail: ladefehler })}</p>}
+      {ladefehler && <p className="kaffee-kachel__meldung kaffee-kachel__meldung--fehler" role="alert">{meldungText(ladefehler)}</p>}
       {!stand && !ladefehler && <p className="kaffee-kachel__leer">{t('kaffeeKachel.loading')}</p>}
       {stand && zeilen.length === 0 && <p className="kaffee-kachel__leer">{t('kaffeeKachel.empty')}</p>}
       {zeilen.length > 0 && <ul className="kaffee-kachel__liste">{zeilen.map(zeileAnzeigen)}</ul>}

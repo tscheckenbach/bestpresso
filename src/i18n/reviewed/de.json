@@ -5052,8 +5052,8 @@
     "translation": "Kein geöffneter Kaffee. Chargen erscheinen hier, sobald sie ein Öffnungsdatum haben und nicht eingefroren sind."
   },
   "kaffeeKachel.loadError": {
-    "source": "Coffees not loaded ({detail}).",
-    "translation": "Kaffees nicht geladen ({detail})."
+    "source": "Could not load coffees. Please check your connection and try again.",
+    "translation": "Kaffees konnten nicht geladen werden. Bitte Verbindung prüfen und erneut versuchen."
   },
   "kaffeeKachel.openedOn": {
     "source": "opened {date}",
@@ -5160,8 +5160,8 @@
     "translation": "Warteschlange voll – nichts vorgemerkt, bitte später erneut versuchen"
   },
   "kaffeeKachel.meldung.fehler": {
-    "source": "Did not work ({detail})",
-    "translation": "Hat nicht geklappt ({detail})"
+    "source": "Could not complete the action. Please try again later.",
+    "translation": "Aktion konnte nicht abgeschlossen werden. Bitte später erneut versuchen."
   },
   "kaffeeKachel.bereit.title": {
     "source": "ready",
@@ -5226,5 +5226,25 @@
   "kaffeeKachel.bereit.zeitAbgelaufen": {
     "source": "No profile confirmed after three minutes. Please reload coffees and choose a profile.",
     "translation": "Nach drei Minuten ist kein Profil bestätigt. Bitte Kaffees neu laden und ein Profil wählen."
+  },
+  "kaffeeKachel.option.wiederholen": {
+    "source": "Keep settings, check puck prep and repeat",
+    "translation": "Gleich lassen, Vorbereitung prüfen und wiederholen"
+  },
+  "kaffeeKachel.meldung.gewaehltOhneTitel": {
+    "source": "Coffee is set",
+    "translation": "Kaffee ist eingestellt"
+  },
+  "kaffeeKachel.meldung.wiederholen": {
+    "source": "Noted – repeat as is",
+    "translation": "Gemerkt – gleich wiederholen"
+  },
+  "kaffeeKachel.meldung.netz": {
+    "source": "Tablet service unreachable. Please check your connection and try again.",
+    "translation": "Tablet-Dienst nicht erreichbar. Bitte Verbindung prüfen und erneut versuchen."
+  },
+  "kaffeeKachel.meldung.speicherNochNichtGelesen": {
+    "source": "Coffee data is still loading. Please wait a moment and try again.",
+    "translation": "Kaffeedaten werden noch geladen. Bitte kurz warten und erneut versuchen."
   }
 }

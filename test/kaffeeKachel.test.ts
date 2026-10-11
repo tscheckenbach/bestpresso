@@ -13,7 +13,7 @@ import type { KaffeeSyncApi, SyncErgebnis } from '../src/features/kaffeeKachel/k
 import { de } from '../src/i18n/de/index.ts'
 import { en } from '../src/i18n/en/index.ts'
 
-const option = (nr: number, extra: Partial<KachelOption> = {}): KachelOption => ({ nr, art: 'profil_aenderung', titelKurz: `Option ${nr}`, konfidenz: 0.62, erwartung: null, profilTitel: 'El Mexicano Adaptive', ...extra })
+const option = (nr: number, extra: Partial<KachelOption> = {}): KachelOption => ({ nr, art: 'profil_aenderung', titelKurz: `Option ${nr}`, begruendung: null, konfidenz: 0.62, erwartung: null, profilTitel: 'El Mexicano Adaptive', ...extra })
 
 const zeile = (extra: Partial<KachelZeile> = {}): KachelZeile => ({
   decaidBatchId: 'batch-7',
@@ -88,7 +88,7 @@ test('plugin answers map to the right hints (spec wording in German)', async () 
     [fehler(409, 'option veraltet'), (api) => optionWaehlen(api, zeile(), option(1)), 'kaffeeKachel.meldung.optionVeraltet', 'hinweis'],
     [fehler(404, 'option unbekannt'), (api) => optionWaehlen(api, zeile(), option(1)), 'kaffeeKachel.meldung.optionUnbekannt', 'hinweis'],
     [fehler(409, 'laeuft'), (api) => optionWaehlen(api, zeile(), option(1)), 'kaffeeKachel.meldung.laeuft', 'hinweis'],
-    [fehler(null, 'netzfehler'), (api) => chargeWaehlen(api, zeile()), 'kaffeeKachel.meldung.fehler', 'fehler'],
+    [fehler(null, 'netzfehler'), (api) => chargeWaehlen(api, zeile()), 'kaffeeKachel.meldung.netz', 'fehler'],
     [fehler(500, 'irgendwas'), (api) => optionWaehlen(api, zeile(), option(1)), 'kaffeeKachel.meldung.fehler', 'fehler'],
   ]
   for (const [antwort, aktion, key, ton] of faelle) {
@@ -100,9 +100,9 @@ test('plugin answers map to the right hints (spec wording in German)', async () 
   assert.equal(de['kaffeeKachel.alsStandard'], '★ als Standard')
 })
 
-test('unknown plugin errors keep their text as detail', async () => {
+test('unknown plugin errors show a generic translated hint', async () => {
   const { meldung } = await chargeWaehlen(fakeApi(fehler(500, 'decaid kaputt')).api, zeile())
-  assert.equal(meldungText(meldung), 'Did not work (decaid kaputt)')
+  assert.equal(meldungText(meldung), 'Could not complete the action. Please try again later.')
 })
 
 test('409 "option bereits angewandt" gives a hint and hides the analysis until the mirror drops it (R-S5)', async () => {

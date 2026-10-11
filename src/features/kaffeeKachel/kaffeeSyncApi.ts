@@ -18,6 +18,7 @@ export const SYNC_FEHLER = {
   optionBereitsAngewandt: 'option bereits angewandt',
   laeuft: 'laeuft',
   ausgangVoll: 'ausgang voll',
+  speicherNochNichtGelesen: 'speicher noch nicht gelesen',
   chargeUnbekannt: 'charge unbekannt',
   schonGeoeffnet: 'schon geoeffnet',
   dienstNichtErreichbar: 'dienst nicht erreichbar',
