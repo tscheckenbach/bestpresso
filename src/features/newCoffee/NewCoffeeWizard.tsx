@@ -6,7 +6,7 @@
 import { useEffect, useMemo, useReducer, useRef, useState } from 'react'
 import { subscribe } from '../../api/decaid/socket.ts'
 import { getProfileById } from './newCoffeeApi.ts'
-import { neueSorte } from '../kaffeeKachel/kaffeeSyncApi.ts'
+import { meldeNeueSorte } from '../kaffeeKachel/kaffeeHaken.ts'
 import type { DecaidProfileRecord, ShotRecord, ShotStateEvent } from '../../api/decaid/types.ts'
 import type { BrewProfile } from '../../domain/brewing.ts'
 import { DEFAULT_GRINDER_OFFSET, formatGrinderSetting, ringToWeber, weberToRing } from '../../domain/grinder.ts'
@@ -308,23 +308,10 @@ export function NewCoffeeWizard({ allProfiles, favoriteProfileSlots, onSetFavori
       grinderId: state.entities.grinderId, grinderModel: state.entities.grinderModel, beanBatchId: state.entities.batchId,
       coffeeName: state.bean.name, coffeeRoaster: state.bean.roaster,
     })
-    if (state.entities.beanId && created.id && created.profile) {
-      // Notify once after both writes; plugin failures must not delay completing the wizard.
-      void Promise.resolve().then(() => neueSorte({
-        decaid_bean_id: state.entities.beanId!,
-        profil_titel: created.profile!.title!,
-        decaid_profil_id: created.id!,
-        eltern_profil_id: baseRecord.id,
-        dosis_g: state.base.dose,
-        ertrag_g: saveTargetYield,
-        profil_vorher: baseRecord.profile,
-        profil_nachher: created.profile!,
-      })).then((result) => {
-        if (!result.ok) console.warn('kaffee-sync neue-sorte failed', result.fehler)
-      }).catch((error: unknown) => console.warn('kaffee-sync neue-sorte failed', error))
-    } else {
-      console.warn('kaffee-sync neue-sorte skipped: missing bean or profile data')
-    }
+    meldeNeueSorte({
+      beanId: state.entities.beanId,
+      created, baseRecord, dose: state.base.dose, targetYield: saveTargetYield,
+    })
     dispatch({ type: 'patchSave', patch: { savedProfileId: created.id } })
     setSavedProfile(created)
     stopKvMirror()

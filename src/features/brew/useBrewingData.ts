@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { withDisplayedScaleWeight, withHomeMachineDisplay, withHomeTankDisplay, withScaleConnection } from './homeDisplayUpdates'
 import { cloneJsonData, createId } from '../../utils/browserCompatibility'
-import { profilGespeichert } from '../kaffeeKachel/kaffeeSyncApi.ts'
+import { meldeProfilGespeichert } from '../kaffeeKachel/kaffeeHaken.ts'
 import { formatDecimal, t } from '../../i18n/index.ts'
 import { playCompletionSound } from '../../audio/completionSound'
 import { deleteProfile } from '../../api/decaid/client'
@@ -1435,8 +1435,7 @@ export function useBrewingData() {
       const authoredProfile = { ...profile, author }
       const sourceRecord = sourceProfileId ? profileRecords.current.find((candidate) => candidate.id === sourceProfileId) : undefined
       // Preserve the old title and execution data before saving can replace the source record.
-      // A profile without a source has no previous identity or title.
-      const previousProfile = cloneJsonData({ ...sourceRecord?.profile, title: sourceRecord?.profile?.title ?? '' })
+      const previousProfile = cloneJsonData(sourceRecord?.profile)
       const shouldOverwrite = overwriteSource && sourceRecord?.isDefault === false
       metadata = librarySaveMetadata(metadata, sourceRecord, shouldOverwrite, new Date().toISOString())
       if (overwriteSource && !shouldOverwrite) {
@@ -1494,15 +1493,7 @@ export function useBrewingData() {
       const verifiedRecord = await getProfile(savedRecord.id)
       assertMatchingProfileReadback(savedRecord, verifiedRecord)
       assertVerifiedProfileRecord(authoredProfile, metadata, expectedParentId, verifiedRecord)
-      // Do not hold the save result until the plugin responds, even when it hangs or throws.
-      void Promise.resolve().then(() => profilGespeichert({
-        decaid_profil_id_alt: sourceProfileId ?? '',
-        decaid_profil_id_neu: verifiedRecord.id!,
-        profil_vorher: previousProfile,
-        profil_nachher: verifiedRecord.profile!,
-      })).then((result) => {
-        if (!result.ok) console.warn('kaffee-sync profil-gespeichert failed', result.fehler)
-      }).catch((error: unknown) => console.warn('kaffee-sync profil-gespeichert failed', error))
+      meldeProfilGespeichert(sourceProfileId, previousProfile, verifiedRecord, shouldOverwrite)
       await rememberUpdatedReferences(verifiedRecord)
       const records = shouldOverwrite && sourceProfileId
         ? [...profileRecords.current.filter((candidate) => candidate.id !== sourceProfileId && candidate.id !== verifiedRecord.id), verifiedRecord]
