@@ -6,7 +6,6 @@
 import { useEffect, useMemo, useReducer, useRef, useState } from 'react'
 import { subscribe } from '../../api/decaid/socket.ts'
 import { getProfileById } from './newCoffeeApi.ts'
-import { meldeNeueSorte } from '../kaffeeKachel/kaffeeHaken.ts'
 import type { DecaidProfileRecord, ShotRecord, ShotStateEvent } from '../../api/decaid/types.ts'
 import type { BrewProfile } from '../../domain/brewing.ts'
 import { DEFAULT_GRINDER_OFFSET, formatGrinderSetting, ringToWeber, weberToRing } from '../../domain/grinder.ts'
@@ -20,7 +19,7 @@ import { useBestpressoPreferences } from '../settings/bestpressoPreferences.ts'
 import { formatDecimal, localizeDecimalText, t, type MessageKey } from '../../i18n/index.ts'
 import {
   applyGrindToWorkflow, discardWizardResumeState, ensureEg1Grinder, loadLatestShotMeasurement, loadShotMeasurement,
-  loadTriageFactors, loadWizardResumeState, measureTds, saveBeanAndBatch, saveMeasurementToShot, saveNewProfile,
+  loadTriageFactors, loadWizardResumeState, measureTds, saveBeanAndBatch, saveMeasurementToShot, saveWizardProfile,
   saveOmniToBatch, saveWizardResumeState,
 } from './newCoffeeOrchestrator.ts'
 import { translateWizardErrorMessage } from './newCoffeeError.ts'
@@ -297,21 +296,11 @@ export function NewCoffeeWizard({ allProfiles, favoriteProfileSlots, onSetFavori
     if (!baseRecord || finalWeber === undefined) return
     if (!saveName.trim()) throw new Error(t('newCoffee.error.saveNameRequired'))
     const ring = weberToRing(finalWeber, offset)
-    const result = await saveNewProfile(baseRecord, saveName, { ring, dose: state.base.dose, targetYield: saveTargetYield, temperature: saveTemperature })
-    // Decaid's content-hash dedup returned an EXISTING profile instead of minting a new one (finding 1b):
-    // no workflow write, no favourite write, no success message - the step stays open so Tobs can change
-    // the target yield/temperature above and save again.
-    if (!result.created) throw new Error(t('newCoffee.save.duplicate', { name: result.record.profile?.title ?? saveName }))
-    const created = result.record
-    meldeNeueSorte({
-      beanId: state.entities.beanId,
-      created, baseRecord, dose: state.base.dose, targetYield: saveTargetYield,
-    })
-    await applyGrindToWorkflow(created, {
-      ring, dose: state.base.dose, targetYield: saveTargetYield,
+    const created = await saveWizardProfile(baseRecord, saveName, {
+      ring, dose: state.base.dose, targetYield: saveTargetYield, temperature: saveTemperature,
       grinderId: state.entities.grinderId, grinderModel: state.entities.grinderModel, beanBatchId: state.entities.batchId,
       coffeeName: state.bean.name, coffeeRoaster: state.bean.roaster,
-    })
+    }, state.entities.beanId)
     dispatch({ type: 'patchSave', patch: { savedProfileId: created.id } })
     setSavedProfile(created)
     stopKvMirror()

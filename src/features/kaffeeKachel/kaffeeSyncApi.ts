@@ -124,5 +124,8 @@ export const chargeOeffnen = (decaidBatchId: string, datum?: string) =>
 /** R-S9: POST with the charge id returned by charge-oeffnen, not the Decaid batch id. */
 export const oeffnenStatus = (chargeId: number | string) => senden('oeffnen-status', { charge_id: chargeId })
 
+/** Cancels automatic opening selections and drains already running plugin workflow writes. */
+export const nutzerWahl = () => senden('nutzer-wahl', {})
+
 export const kaffeeSyncApi = { kachelWaehlen, alsStandard, optionAnwenden, profilGespeichert, neueSorte, chargeOeffnen, oeffnenStatus }
 export type KaffeeSyncApi = typeof kaffeeSyncApi

@@ -3,6 +3,8 @@
 // `NewCoffeeWizard.tsx` (spec §4.1: "Alle Writes nur auf ausdruecklichen Knopfdruck") — none of them run
 // on their own, so simply not calling a function is how the wizard satisfies "no write before the
 // button press" (the orchestrator has no autosave path).
+import { t } from '../../i18n/index.ts'
+import { meldeNeueSorte } from '../kaffeeKachel/kaffeeHaken.ts'
 import { SEED_TRIAGE_FACTORS, triageFactorsFromStore, type TriageFactors } from '../../domain/newCoffeeFormula.ts'
 import type { DecaidProfileRecord } from '../../api/decaid/types.ts'
 import {
@@ -134,4 +136,16 @@ export async function saveNewProfile(baseRecord: DecaidProfileRecord, name: stri
   const record = await createProfile(profile, baseRecord.id, metadata)
   const created = record.id !== undefined && !existingIds.has(record.id) && record.profile?.title === profile.title
   return { created, record }
+}
+
+/** Shared save continuation: a created profile must be reported even if applying it fails. */
+export async function saveWizardProfile(
+  baseRecord: DecaidProfileRecord, name: string, params: GrindWorkflowParams, beanId: string | undefined,
+): Promise<DecaidProfileRecord> {
+  const result = await saveNewProfile(baseRecord, name, params)
+  if (!result.created) throw new Error(t('newCoffee.save.duplicate', { name: result.record.profile?.title ?? name }))
+  const created = result.record
+  meldeNeueSorte({ beanId, created, baseRecord, dose: params.dose, targetYield: params.targetYield })
+  await applyGrindToWorkflow(created, params)
+  return created
 }

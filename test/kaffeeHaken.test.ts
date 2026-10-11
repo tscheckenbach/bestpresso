@@ -6,7 +6,7 @@ import type { DecaidProfile, DecaidProfileRecord } from '../src/api/decaid/types
 import {
   meldeImHintergrund, meldeNeueSorte, meldeProfilGespeichert, neueSorteBody, profilGespeichertBody,
 } from '../src/features/kaffeeKachel/kaffeeHaken.ts'
-import { applyGrindToWorkflow, saveNewProfile } from '../src/features/newCoffee/newCoffeeOrchestrator.ts'
+import { saveWizardProfile } from '../src/features/newCoffee/newCoffeeOrchestrator.ts'
 import { cloneJsonData } from '../src/utils/browserCompatibility.ts'
 
 const previous = (): DecaidProfile => ({
@@ -209,14 +209,10 @@ test('wizard body snapshots nested profile data without mutating inputs', () => 
 async function saveWizard(beanId: string | undefined = 'bean-1') {
   const base = baseRecord()
   const params = { ring: 11, dose: 18.5, targetYield: 43.5, temperature: 94 }
-  const result = await saveNewProfile(base, 'New coffee', params)
-  if (!result.created) throw new Error('duplicate')
-  await applyGrindToWorkflow(result.record, params)
-  meldeNeueSorte({ beanId, created: result.record, baseRecord: base, dose: params.dose, targetYield: params.targetYield })
-  return result.record
+  return saveWizardProfile(base, 'New coffee', params, beanId)
 }
 
-test('wizard sends neue-sorte exactly once after real saveNewProfile and workflow writes', async t => {
+test('wizard sends neue-sorte exactly once after profile creation, before workflow completes', async t => {
   const f = fixture(t)
   const saved = await saveWizard()
   await settle()
@@ -243,14 +239,18 @@ test('wizard still completes the real save without a bean ID', async t => {
 })
 
 for (const failure of ['duplicate', 'write', 'workflow'] as const) {
-  test(`wizard emits no neue-sorte after ${failure} failure`, async t => {
+  test(`wizard reports only an actually created profile after ${failure} failure`, async t => {
     const f = fixture(t)
     if (failure === 'duplicate') f.setDuplicate()
     if (failure === 'write') f.setWriteFailure()
     if (failure === 'workflow') f.setWorkflowFailure()
     await assert.rejects(saveWizard())
     await settle()
-    assert.equal(pluginCalls(f).length, 0)
+    assert.equal(pluginCalls(f).length, failure === 'workflow' ? 1 : 0)
+    if (failure === 'workflow') {
+      assert.equal(pluginCalls(f)[0].body.decaid_profil_id, 'profile-new')
+      assert.equal(pluginCalls(f)[0].body.profil_titel, 'New coffee')
+    }
   })
 }
 
@@ -308,9 +308,8 @@ test('editor wires notification after getProfile and both verification checks, b
   assert.doesNotMatch(source, /await meldeProfilGespeichert/)
 })
 
-test('S-3: wizard notifies after profile creation before the fallible workflow write', () => {
+test('wizard wires its save button to the tested save continuation', () => {
   const source = readFileSync(new URL('../src/features/newCoffee/NewCoffeeWizard.tsx', import.meta.url), 'utf8')
-  assert.ok(/const result = await saveNewProfile\(baseRecord,[\s\S]*?if \(!result\.created\) throw[\s\S]*?const created = result\.record\s+meldeNeueSorte\(\{\s*beanId: state\.entities\.beanId,\s*created, baseRecord, dose: state\.base\.dose, targetYield: saveTargetYield,\s*\}\)\s+await applyGrindToWorkflow\(created, \{[^}]*\}\)\s+dispatch\(\{ type: 'patchSave'/.test(source), 'neue-sorte must be sent before workflow writes')
-  assert.equal(source.match(/\bmeldeNeueSorte\(/g)?.length, 1)
-  assert.doesNotMatch(source, /await meldeNeueSorte/)
+  assert.match(source, /const created = await saveWizardProfile\(baseRecord, saveName, \{[\s\S]*?\}, state\.entities\.beanId\)\s+dispatch\(\{ type: 'patchSave'/)
+  assert.equal(source.match(/\bsaveWizardProfile\(/g)?.length, 1)
 })

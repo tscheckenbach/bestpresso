@@ -1,3 +1,4 @@
+import { bestaetigeManuelleProfilwahl, manuelleProfilwahl } from '../kaffeeKachel/manuelleProfilwahl.ts'
 import { useEffect, useRef, useState } from 'react'
 import { withDisplayedScaleWeight, withHomeMachineDisplay, withHomeTankDisplay, withScaleConnection } from './homeDisplayUpdates'
 import { cloneJsonData, createId } from '../../utils/browserCompatibility'
@@ -1606,6 +1607,7 @@ export function useBrewingData() {
       storeLastSelectedProfileIdLocally(profileId)
       if (connection === 'connected') {
         try {
+          await bestaetigeManuelleProfilwahl()
           const workflow = await getWorkflow()
           setModel((current) => applyWorkflow(current, workflow, profileRecords.current, favoriteAssignments.current, retainedAdHocProfileId.current))
         } catch {
@@ -1636,7 +1638,7 @@ export function useBrewingData() {
       return false
     }
     try {
-      const workflow = await updateWorkflow(workflowValuesForProfile(record, profile).patch)
+      const workflow = await manuelleProfilwahl(workflowValuesForProfile(record, profile).patch)
       if (!isFavorite) retainedAdHocProfileId.current = profileId
       setModel((current) => applyWorkflow(current, workflow, profileRecords.current, favoriteAssignments.current, retainedAdHocProfileId.current))
       storeLastSelectedProfileIdLocally(profileId)

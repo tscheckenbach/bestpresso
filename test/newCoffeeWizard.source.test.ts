@@ -38,15 +38,8 @@ test('the big Weber readout is localized in both the start and the correction st
   assert.doesNotMatch(wizard, /<strong>\{readout\.value\}<\/strong>/, 'no unlocalized readout.value left in a <strong>')
 })
 
-test('step 7 refuses to proceed when Decaid\'s content-hash dedup returned an existing profile (device test finding 1)', () => {
-  // Order matters: `result.created` must be checked, and the throw must happen, BEFORE any
-  // applyGrindToWorkflow/patchSave/setSavedProfile/favorite-slot call - none of those may fire on a
-  // duplicate (no workflow write, no favourite write, no success message, step stays open).
-  const saveAsProfileBody = /const saveAsProfile = \(\) => run\(async \(\) => \{[\s\S]*?\n  \}\)/.exec(wizard)?.[0] ?? ''
-  assert.match(saveAsProfileBody, /if \(!result\.created\) throw new Error\(t\('newCoffee\.save\.duplicate', \{ name: result\.record\.profile\?\.title \?\? saveName \}\)\)/)
-  const checkIndex = saveAsProfileBody.indexOf('if (!result.created)')
-  const applyIndex = saveAsProfileBody.indexOf('await applyGrindToWorkflow(created')
-  assert.ok(checkIndex >= 0 && applyIndex > checkIndex, 'the duplicate check happens before the workflow write')
+test('step 7 awaits the shared save continuation before success and favourite updates', () => {
+  assert.match(wizard, /const created = await saveWizardProfile\([\s\S]*?dispatch\(\{ type: 'patchSave'[\s\S]*?setSavedProfile\(created\)[\s\S]*?await onSetFavoriteSlot/)
 })
 
 test('step 7 lets Zielmenge and Temperatur be edited, prefilled from step 3/the base profile (device test finding 1c)', () => {

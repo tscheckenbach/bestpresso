@@ -250,7 +250,7 @@ test('M7: boot writes are isolated behind the cleaning-only durable restore deci
 })
 
 test('M7: a profile is only pushed to the workflow by an explicit selection or edit', () => {
-  const pushes = brewingSource.match(/updateWorkflow\(workflowValuesForProfile\(/g) ?? []
+  const pushes = brewingSource.match(/manuelleProfilwahl\(workflowValuesForProfile\(/g) ?? []
   const selectProfile = brewingSource.slice(brewingSource.indexOf('const selectProfile = '))
   assert.ok(pushes.length >= 1)
   assert.match(selectProfile, /workflowValuesForProfile\(/)

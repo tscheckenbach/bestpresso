@@ -115,6 +115,15 @@ export async function standardSetzen(api: KaffeeSyncApi, zeile: KachelZeile, tit
 /** Tap on a suggestion of the advice. */
 export async function optionWaehlen(api: KaffeeSyncApi, zeile: KachelZeile, option: KachelOption): Promise<AktionsErgebnis> {
   if (!zeile.optionen) return { meldung: { ton: 'hinweis', key: 'kaffeeKachel.meldung.optionUnbekannt' } }
+  // Establish the row's coffee and the advice's working profile before changing global settings.
+  // Repeating is a tablet no-op and must not switch coffee or profile.
+  if (option.art !== 'wiederholen') {
+    const titel = option.profilTitel ?? zeile.default?.titel
+    const auswahl = titel === zeile.default?.titel || titel === undefined
+      ? await api.kachelWaehlen(zeile.decaidBatchId)
+      : await api.kachelWaehlen(zeile.decaidBatchId, titel)
+    if (!auswahl.ok || auswahl.eingereiht) return waehlenErgebnis(auswahl, titel)
+  }
   const analyse = String(zeile.optionen.analyseId)
   const ergebnis = await api.optionAnwenden(zeile.optionen.analyseId, option.nr)
   // Once applied (or queued) the analysis must not be offered again, or a second tap would re-apply it.

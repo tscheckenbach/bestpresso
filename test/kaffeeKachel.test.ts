@@ -73,7 +73,7 @@ test('"★ als Standard" calls als-standard with bean id and title', async () =>
 test('an option calls option-anwenden with analysis id and option number and hides the analysis (T1-E12)', async () => {
   const { api, aufrufe } = fakeApi(ok())
   const ergebnis = await optionWaehlen(api, zeile(), option(2, { titelKurz: 'Bloom kürzer' }))
-  assert.deepEqual(aufrufe, [['option-anwenden', 77, 2]])
+  assert.deepEqual(aufrufe, [['kachel-waehlen', 'batch-7'], ['option-anwenden', 77, 2]])
   assert.equal(ergebnis.meldung.key, 'kaffeeKachel.meldung.optionAngewandt')
   assert.equal(ergebnis.ausblenden, '77')
 })
@@ -106,7 +106,9 @@ test('unknown plugin errors show a generic translated hint', async () => {
 })
 
 test('409 "option bereits angewandt" gives a hint and hides the analysis until the mirror drops it (R-S5)', async () => {
-  const ergebnis = await optionWaehlen(fakeApi(fehler(409, 'option bereits angewandt')).api, zeile(), option(1))
+  const { api } = fakeApi(fehler(409, 'option bereits angewandt'))
+  api.kachelWaehlen = async () => ok()
+  const ergebnis = await optionWaehlen(api, zeile(), option(1))
   assert.equal(ergebnis.meldung.key, 'kaffeeKachel.meldung.optionBereitsAngewandt')
   assert.equal(ergebnis.ausblenden, '77')
   const ausgeblendet = new Set([ergebnis.ausblenden])
@@ -247,4 +249,44 @@ test('S-2: absent default and null/missing returned title mean coffee has no pro
 test('S-2: persistent no-default text uses spec wording in de and en', () => {
   assert.equal(de['kaffeeKachel.noDefault'], 'kein Profil – Alternative wählen')
   assert.equal(en['kaffeeKachel.noDefault'], 'no profile – choose an alternative')
+})
+
+for (const art of ['profil_aenderung', 'profilwechsel', 'workflow']) {
+  test(`I1: ${art} selects the row and its alternative working profile before applying`, async () => {
+    const { api, aufrufe } = fakeApi(ok())
+    let context = { beanBatchId: 'batch-b', coffeeName: 'Coffee B', grinderSetting: '11' }
+    let profile = 'Coffee B profile'
+    api.kachelWaehlen = async (batch, title) => {
+      aufrufe.push(['kachel-waehlen', batch, title])
+      context = { ...context, beanBatchId: batch, coffeeName: 'El Mexicano' }
+      profile = title ?? 'El Mexicano Adaptive'
+      return ok()
+    }
+    api.optionAnwenden = async () => {
+      assert.equal(context.beanBatchId, 'batch-7')
+      assert.equal(context.coffeeName, 'El Mexicano')
+      assert.equal(context.grinderSetting, '11')
+      assert.equal(profile, 'LRv3')
+      aufrufe.push(['option-anwenden'])
+      return ok()
+    }
+    await optionWaehlen(api, zeile(), option(1, { art, profilTitel: 'LRv3' }))
+    assert.deepEqual(aufrufe, [['kachel-waehlen', 'batch-7', 'LRv3'], ['option-anwenden']])
+  })
+}
+
+for (const result of [fehler(404, 'profil nicht gefunden'), eingereiht]) {
+  test(`I1: unsuccessful or queued selection does not apply or hide advice (${result.status})`, async () => {
+    const { api, aufrufe } = fakeApi(result)
+    const applied = await optionWaehlen(api, zeile(), option(1))
+    assert.deepEqual(aufrufe, [['kachel-waehlen', 'batch-7']])
+    assert.equal(applied.ausblenden, undefined)
+    assert.notEqual(applied.meldung.ton, 'erfolg')
+  })
+}
+
+test('I1: repeat advice never selects a batch or working profile', async () => {
+  const { api, aufrufe } = fakeApi(ok())
+  await optionWaehlen(api, zeile(), option(1, { art: 'wiederholen' }))
+  assert.deepEqual(aufrufe, [['option-anwenden', 77, 1]])
 })
