@@ -135,11 +135,14 @@ test('I1: stale acknowledgement cannot remove a newer completion', async (t) => 
   session.oeffnenStarten(zeile); await flush()
   t.mock.timers.tick(3000); await flush()
   const old = session.schnappschuss().offeneEndmeldung!
+  session.endmeldungGesehen(old)
   session.oeffnenStarten({ ...zeile, decaidBatchId: 'batch-2' }); await flush()
   t.mock.timers.tick(3000); await flush()
   const current = session.schnappschuss().offeneEndmeldung!
   assert.notEqual(current, old)
+  const snapshot = session.schnappschuss()
   session.endmeldungGesehen(old)
+  assert.equal(session.schnappschuss(), snapshot, 'stale acknowledgement is a no-op')
   assert.equal(session.schnappschuss().offeneEndmeldung, current)
   session.endmeldungGesehen(current)
 })

@@ -2,10 +2,12 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { readFileSync } from 'node:fs'
 import { kachelAnmelden, nachSichtbarerAnzeige } from '../src/features/kaffeeKachel/kaffeeKachelLebenszyklus.ts'
+import { oeffnenMeldung } from '../src/features/kaffeeKachel/kaffeeKachelActions.ts'
 import type { AnzeigeUmgebung } from '../src/features/kaffeeKachel/kaffeeKachelLebenszyklus.ts'
 import { sitzungFuerTest } from '../src/features/kaffeeKachel/kaffeeKachelSitzung.ts'
 import { kachelLaden } from '../src/features/kaffeeKachel/kaffeeKachelActions.ts'
-import type { BereitZeile } from '../src/features/kaffeeKachel/bereit.ts'
+import { oeffnenGesperrt, sichtbareBereitZeilen } from '../src/features/kaffeeKachel/bereit.ts'
+import type { BereitZeile, OeffnenStand } from '../src/features/kaffeeKachel/bereit.ts'
 
 const row: BereitZeile = { decaidBatchId: 'batch', decaidBeanId: 'bean', kaffee: 'Coffee', roester: '', roestDatum: null, tageSeitRoestung: null }
 const flush = async () => { for (let i = 0; i < 20; i++) await Promise.resolve() }
@@ -98,6 +100,95 @@ test('I1: completion survives mount/unmount before paint and is acknowledged onl
   assert.equal(session.endmeldungAbholen(), null)
   assert.equal(view.listeners.size, 0)
   cancel(); stop()
+})
+
+test('I1/S-1: two unseen completions survive remounts and are displayed oldest first', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout', 'setInterval'] })
+  const session = sessionForTest()
+  const secondRow = { ...row, decaidBatchId: 'batch-2', kaffee: 'Second Coffee' }
+  let loads = 0
+  const mount = () => kachelAnmelden(session, () => { loads++ })
+  const unmount = mount()
+  assert.equal(session.oeffnenStarten(row), true)
+  unmount(); await flush()
+  t.mock.timers.tick(3000); await flush()
+  const first = session.endmeldungAbholen()!
+  const firstSnapshot = session.schnappschuss()
+
+  const hiddenMount = mount()
+  const hiddenView = display()
+  const cancelHidden = nachSichtbarerAnzeige(() => session.endmeldungGesehen(first), hiddenView.environment)
+  hiddenView.paint(); hiddenView.paint()
+  assert.equal(session.endmeldungAbholen(), first)
+  assert.equal(oeffnenGesperrt(session.schnappschuss().staende.get(secondRow.decaidBatchId), session.schnappschuss().laeuft), false)
+  assert.equal(session.oeffnenStarten(secondRow), true)
+  cancelHidden(); hiddenMount(); await flush()
+  t.mock.timers.tick(3000); await flush()
+  const second = session.schnappschuss().staende.get(secondRow.decaidBatchId)!
+  assert.equal(second.zustand, 'fertig')
+  assert.deepEqual(sichtbareBereitZeilen([row, secondRow], session.schnappschuss().staende, new Set()), [], 'finished rows cannot replace the missing feedback')
+
+  const remount = mount()
+  assert.equal(loads, 3, 'each mount loads once despite pending feedback')
+  assert.equal(session.endmeldungAbholen(), first, 'the second completion must not overwrite the unseen first')
+  const bothPending = session.schnappschuss()
+  session.endmeldungGesehen(second)
+  assert.equal(session.schnappschuss(), bothPending, 'an unshown later completion cannot be acknowledged')
+  const shown: string[] = []
+  const view = display()
+  const showCompletion = (end: OeffnenStand) => nachSichtbarerAnzeige(() => {
+    assert.equal(oeffnenMeldung(end)?.key, 'kaffeeKachel.bereit.fertig')
+    shown.push(end.zeile.decaidBatchId)
+    session.endmeldungGesehen(end)
+  }, view.environment)
+  const cancelFirst = showCompletion(first)
+  view.show(true); view.paint()
+  assert.equal(session.endmeldungAbholen(), first, 'a single frame is insufficient')
+  view.paint(); cancelFirst()
+  assert.deepEqual(shown, ['batch'])
+  assert.equal(session.endmeldungAbholen(), second)
+  assert.equal(loads, 3, 'advancing feedback does not reload completed data')
+  const secondPending = session.schnappschuss()
+  session.endmeldungGesehen(first)
+  assert.equal(session.schnappschuss(), secondPending, 'a duplicate old acknowledgement preserves the next item')
+  view.show(false)
+  const cancelSecond = showCompletion(second)
+  view.paint(); view.paint()
+  cancelSecond(); remount()
+  assert.equal(session.endmeldungAbholen(), second, 'the second item also survives an invisible remount')
+  const finalMount = mount()
+  const finalDisplay = showCompletion(session.endmeldungAbholen()!)
+  view.show(true); view.paint(); view.paint()
+  assert.deepEqual(shown, ['batch', 'batch-2'])
+  assert.equal(session.endmeldungAbholen(), null)
+  assert.equal(firstSnapshot.offeneEndmeldung, first, 'earlier snapshots remain unchanged')
+  assert.equal(bothPending.offeneEndmeldung, first)
+  assert.equal(view.frames.size, 0)
+  assert.equal(view.listeners.size, 0)
+  finalDisplay(); finalMount()
+})
+
+test('M1/I1: each mounted completion reloads while older feedback waits; acknowledgements never reload', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout', 'setInterval'] })
+  const session = sessionForTest()
+  let loads = 0
+  const unmount = kachelAnmelden(session, () => { loads++ })
+  session.oeffnenStarten(row); await flush()
+  t.mock.timers.tick(3000); await flush()
+  const first = session.endmeldungAbholen()!
+  assert.equal(loads, 2)
+  session.oeffnenStarten({ ...row, decaidBatchId: 'batch-2' }); await flush()
+  t.mock.timers.tick(3000); await flush()
+  assert.equal(loads, 3, 'the second completion reloads even while the first is unseen')
+  assert.equal(session.endmeldungAbholen(), first)
+  session.ausblenden('analysis')
+  session.endmeldungGesehen(first)
+  const second = session.endmeldungAbholen()!
+  assert.equal(second.zeile.decaidBatchId, 'batch-2')
+  session.endmeldungGesehen(second)
+  assert.equal(session.endmeldungAbholen(), null)
+  assert.equal(loads, 3, 'other snapshot changes and FIFO advancement do not reload')
+  unmount()
 })
 
 test('I1: hidden or detached feedback is never acknowledged; becoming visible starts a new paint', () => {

@@ -3,9 +3,9 @@ import type { KaffeeKachelSitzung } from './kaffeeKachelSitzung.ts'
 
 /** The initial load already includes any completion that predates this mount. */
 export function kachelAnmelden(session: KaffeeKachelSitzung, laden: () => void): () => void {
-  let letztesEnde = session.schnappschuss().offeneEndmeldung
+  let letztesEnde = session.schnappschuss().letzteEndmeldung
   const abmelden = session.abonnieren(() => {
-    const ende = session.schnappschuss().offeneEndmeldung
+    const ende = session.schnappschuss().letzteEndmeldung
     if (!ende || ende === letztesEnde) return
     letztesEnde = ende
     if (nachladen(ende)) laden()

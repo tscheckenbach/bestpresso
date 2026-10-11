@@ -11,15 +11,17 @@ export interface SitzungsSchnappschuss {
   readonly staende: ReadonlyMap<string, OeffnenStand>
   readonly laeuft: boolean
   readonly offeneEndmeldung: OeffnenStand | null
+  readonly letzteEndmeldung: OeffnenStand | null
   readonly ausgeblendet: ReadonlySet<string>
 }
 
 /** Isolated production store factory; tests inject transports without sharing the browser singleton. */
 export function sitzungFuerTest(api: Pick<KaffeeSyncApi, 'chargeOeffnen' | 'oeffnenStatus'>, leseSpiegel: () => Promise<unknown>) {
   const hoerer = new Set<() => void>()
+  const endmeldungen: OeffnenStand[] = []
   let stand: SitzungsSchnappschuss = Object.freeze({
     staende: new Map<string, OeffnenStand>(), laeuft: false,
-    offeneEndmeldung: null, ausgeblendet: new Set<string>(),
+    offeneEndmeldung: null, letzteEndmeldung: null, ausgeblendet: new Set<string>(),
   })
   const aendern = (patch: Partial<SitzungsSchnappschuss>) => {
     stand = Object.freeze({ ...stand, ...patch })
@@ -27,7 +29,11 @@ export function sitzungFuerTest(api: Pick<KaffeeSyncApi, 'chargeOeffnen' | 'oeff
   }
   const abfrage = new OeffnenAbfrage(api, leseSpiegel, (neu) => {
     aendern({ staende: new Map(stand.staende).set(neu.zeile.decaidBatchId, neu), laeuft: neu.zustand === 'berechnet' })
-  }, (neu) => aendern({ offeneEndmeldung: neu }))
+  }, (neu) => {
+    endmeldungen.push(neu)
+    // Display the oldest unseen completion; loading follows the latest completion independently.
+    aendern({ offeneEndmeldung: endmeldungen[0], letzteEndmeldung: neu })
+  })
 
   return {
     abonnieren(fn: () => void): () => void {
@@ -47,8 +53,10 @@ export function sitzungFuerTest(api: Pick<KaffeeSyncApi, 'chargeOeffnen' | 'oeff
       return stand.offeneEndmeldung
     },
     endmeldungGesehen(ende: OeffnenStand): void {
-      // A delayed acknowledgement must never clear a newer completion.
-      if (stand.offeneEndmeldung === ende) aendern({ offeneEndmeldung: null })
+      // Acknowledge only the displayed head; stale or premature acknowledgements are no-ops.
+      if (stand.offeneEndmeldung !== ende) return
+      endmeldungen.shift()
+      aendern({ offeneEndmeldung: endmeldungen[0] ?? null })
     },
   }
 }
