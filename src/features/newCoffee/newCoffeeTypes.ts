@@ -24,7 +24,12 @@ export interface BeanBatch {
   beanId?: string
   roastDate?: string | null
   roastLevel?: string | null
+  /** When the bag was opened (date-time); the coffee tile only lists opened batches. */
+  openDate?: string | null
+  freezeDate?: string | null
+  unfreezeDate?: string | null
   frozen?: boolean
+  archived?: boolean
   notes?: string | null
   extras?: Record<string, unknown> | null
   [key: string]: unknown
