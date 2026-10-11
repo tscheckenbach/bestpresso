@@ -1,4 +1,5 @@
 import { useMemo, useRef, useState, type ReactNode } from 'react'
+import { KaffeeKachel } from '../kaffeeKachel/KaffeeKachel.tsx'
 import { SidebarBrand, SidebarNavItem } from '../../components/Sidebar/SidebarNavigation'
 import { getDecaidEndpoints } from '../../api/decaid/config'
 import { importDecaidBackup, setMachineState } from '../../api/decaid/client'
@@ -13,7 +14,7 @@ import { useValueAdjustment } from '../../components/ValueAdjustment/ValueAdjust
 import type { SettingsValueAdjustmentKey, ValueAdjustmentMode } from '../../domain/valueAdjustments'
 import { formatDecimal, isLanguage, languageName, LANGUAGES, localizeDecimalText, plural, resolveLanguage, t, type MessageKey } from '../../i18n/index.ts'
 
-type SettingsSection = 'overview' | 'prepare' | 'clean' | 'alerts' | 'devices' | 'power' | 'experience' | 'data' | 'extensions' | 'advanced'
+type SettingsSection = 'coffee' | 'overview' | 'prepare' | 'clean' | 'alerts' | 'devices' | 'power' | 'experience' | 'data' | 'extensions' | 'advanced'
 
 interface SettingsScreenProps {
   model: BrewingScreenModel
@@ -34,6 +35,7 @@ const sectionGroupLabel = (group: SettingsSectionGroup) => t(`settings.group.${g
 const translateKey = (key: MessageKey): string => (t as (key: MessageKey, params?: Record<string, string | number>) => string)(key)
 
 const sectionDefs: { id: SettingsSection; group: SettingsSectionGroup; labelKey: MessageKey; keywordsKey: MessageKey }[] = [
+  { id: 'coffee', group: 'bestpresso', labelKey: 'kaffeeKachel.menuLabel', keywordsKey: 'kaffeeKachel.menuKeywords' },
   { id: 'overview', group: 'bestpresso', labelKey: 'settings.section.overview.label', keywordsKey: 'settings.section.overview.keywords' },
   { id: 'prepare', group: 'makeMaintain', labelKey: 'settings.section.prepare.label', keywordsKey: 'settings.section.prepare.keywords' },
   { id: 'clean', group: 'makeMaintain', labelKey: 'settings.section.clean.label', keywordsKey: 'settings.section.clean.keywords' },
@@ -50,6 +52,7 @@ const sectionDefs: { id: SettingsSection; group: SettingsSectionGroup; labelKey:
 const getSections = () => sectionDefs.map((def) => ({ id: def.id, label: translateKey(def.labelKey), group: sectionGroupLabel(def.group), keywords: translateKey(def.keywordsKey) }))
 
 const sectionCopyDefs: Record<SettingsSection, { titleKey: MessageKey; descriptionKey: MessageKey }> = {
+  coffee: { titleKey: 'kaffeeKachel.title', descriptionKey: 'kaffeeKachel.menuDescription' },
   overview: { titleKey: 'settings.section.overview.title', descriptionKey: 'settings.section.overview.description' },
   prepare: { titleKey: 'settings.section.prepare.title', descriptionKey: 'settings.section.prepare.description' },
   clean: { titleKey: 'settings.section.clean.title', descriptionKey: 'settings.section.clean.description' },
@@ -317,6 +320,6 @@ export function SettingsScreen({ model, connection, machineConnection, scale, on
     </SettingsCard>
   </div>
 
-  const content: Record<SettingsSection, ReactNode> = { overview, prepare, clean, alerts, devices, power, experience, data, extensions, advanced }
+  const content: Record<SettingsSection, ReactNode> = { coffee: <KaffeeKachel onClose={() => setActiveSection('overview')} />, overview, prepare, clean, alerts, devices, power, experience, data, extensions, advanced }
   return <main className="settings-screen"><aside className="settings-sidebar"><SidebarBrand onClose={onClose} closeLabel={t('settings.sidebar.closeSettings')} /><div className="settings-account"><span className="settings-account__avatar">B</span><span><strong>{t('settings.group.bestpresso')}</strong><small>{connection === 'connected' ? t('settings.sidebar.accountConnected') : t('settings.sidebar.accountLocal')}</small></span></div><nav aria-label={t('settings.sidebar.navLabel')}>{Array.from(new Set(visibleSections.map((candidate) => candidate.group))).map((group) => <div key={group}><small>{group}</small>{visibleSections.filter((candidate) => candidate.group === group).map((candidate) => <SidebarNavItem active={candidate.id === activeSection} key={candidate.id} onClick={() => setActiveSection(candidate.id)}><i aria-hidden="true" />{candidate.label}</SidebarNavItem>)}</div>)}</nav></aside><section className="settings-content"><header className="settings-content__header"><span><h1>{section.title}</h1></span><div className="settings-header-actions"><label><span aria-hidden="true">⌕</span><input type="search" value={search} placeholder={t('settings.search.placeholder')} aria-label={t('settings.search.placeholder')} onChange={(event) => setSearch(event.target.value)} /></label>{(settings.dirty || preferencesDirty) && <button type="button" className="settings-cancel" onClick={() => { settings.reset(); setPreferencePatch({}) }}>{t('settings.action.cancel')}</button>}<button type="button" className="settings-save" disabled={(!settings.dirty && !preferencesDirty) || settings.saving || settings.loading} onClick={() => { if (preferencesDirty) { persistPreferences(preferences); setPreferencePatch({}) } if (settings.dirty) void settings.save() }}>{settings.saving ? t('settings.action.saving') : t('settings.action.save')}</button></div></header>{(settings.message || settings.loading || settings.unavailable.length > 0) && <div className={`settings-status${settings.messageError ? ' is-error' : ''}`} role="status">{settings.loading ? t('settings.status.loading') : settings.message || t('settings.status.unavailable', { list: settings.unavailable.map(unavailableLabel).join(', ') })}</div>}<div className="settings-content__body">{content[activeSection]}</div></section></main>
 }

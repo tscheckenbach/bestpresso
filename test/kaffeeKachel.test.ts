@@ -204,9 +204,15 @@ const kachel = readFileSync(new URL('../src/features/kaffeeKachel/KaffeeKachel.t
 const aktionen = readFileSync(new URL('../src/features/kaffeeKachel/kaffeeKachelActions.ts', import.meta.url), 'utf8')
 const shell = readFileSync(new URL('../src/app/AppShell.tsx', import.meta.url), 'utf8')
 
-test('the dashboard mounts the coffee tile', () => {
-  assert.match(shell, /import \{ KaffeeKachel \} from '\.\.\/features\/kaffeeKachel\/KaffeeKachel'/)
-  assert.match(shell, /<KaffeeKachel \/>/)
+test('Tobs: coffee uses the existing settings page menu and never a topbar pill', () => {
+  const settings = readFileSync(new URL('../src/features/settings/SettingsScreen.tsx', import.meta.url), 'utf8')
+  assert.doesNotMatch(shell, /KaffeeKachel/)
+  assert.match(settings, /id: 'coffee', group: 'bestpresso', labelKey: 'kaffeeKachel.menuLabel'/)
+  assert.match(settings, /<SidebarNavItem active=\{candidate.id === activeSection\}/)
+  assert.match(settings, /onClick=\{\(\) => setActiveSection\(candidate.id\)\}><i aria-hidden="true" \/>\{candidate.label\}/)
+  assert.match(settings, /coffee: <KaffeeKachel onClose=/)
+  assert.doesNotMatch(kachel, /kaffee-kachel__toggle|pillAttribute/)
+  assert.match(kachel, /onClick=\{onClose\}/)
 })
 
 test('the tile wires every tap to its handler, reloads after each tap and uses the auto refresh', () => {

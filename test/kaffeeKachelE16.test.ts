@@ -92,19 +92,15 @@ test('B3: missing, empty and whitespace-only success titles use a complete trans
   } finally { setActiveLanguage('en') }
 })
 
-test('B1: pill title and aria-label name each warning in German and English, open and closed', async () => {
+test('Tobs/B1: menu label and content banners remain translated in German and English', async () => {
   await loadLanguage('de')
   try {
     for (const language of ['de', 'en'] as const) {
       setActiveLanguage(language)
-      for (const offen of [false, true]) {
-        for (const claude of [{ pausiert: true, warnung: false }, { pausiert: false, warnung: true }, { pausiert: true, warnung: true }, { pausiert: false, warnung: false }]) {
-          const attrs = actions.pillAttribute(offen, claude)
-          const expected = [t(offen ? 'kaffeeKachel.close' : 'kaffeeKachel.open'), ...actions.bannerKeys(claude).map(key => t(key))].join(' · ')
-          assert.equal(attrs['aria-label'], expected)
-          assert.equal(attrs.title, expected)
-        }
-      }
+      assert.equal(t('kaffeeKachel.menuLabel'), language === 'de' ? 'Kaffee' : 'Coffee')
+      assert.deepEqual(actions.bannerKeys({ pausiert: true, warnung: true }).map(key => t(key)),
+        language === 'de' ? ['Claude pausiert', 'Claude-Guthaben niedrig'] : ['Claude paused', 'Claude credit low'])
+      assert.deepEqual(actions.bannerKeys({ pausiert: false, warnung: false }), [])
     }
   } finally { setActiveLanguage('en') }
 })

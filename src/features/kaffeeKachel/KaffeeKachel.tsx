@@ -4,14 +4,14 @@ import { useStableEvent } from '../../utils/useStableEvent.ts'
 import { getKaffeeStoreValue, listBeanBatches, listBeans } from '../newCoffee/newCoffeeApi.ts'
 import type { KachelOption, KachelZeile } from './kaffeeKachelData.ts'
 import {
-  automatischAktualisieren, bannerKeys, chargeWaehlen, dosisErtragText, kachelLaden, ladefehlerMeldung, meldungDarfAblaufen, meldungText, optionAnzeige, optionDetails, pillAttribute,
+  automatischAktualisieren, bannerKeys, chargeWaehlen, dosisErtragText, kachelLaden, ladefehlerMeldung, meldungDarfAblaufen, meldungText, optionAnzeige, optionDetails,
   oeffnenMeldung, optionWaehlen, profilWaehlen, sichtbareOptionen, standardSetzen, type AktionsErgebnis, type KachelQuellen, type KachelStand, type Meldung,
 } from './kaffeeKachelActions.ts'
 import { kaffeeSyncApi } from './kaffeeSyncApi.ts'
 import { BereitListe } from './BereitListe.tsx'
-import { nachladen } from './bereit.ts'
-import type { BereitZeile, OeffnenStand } from './bereit.ts'
-import { abonnieren, schnappschuss, oeffnenStarten, ausblenden, ausblendenBereinigen, endmeldungAbholen } from './kaffeeKachelSitzung.ts'
+import type { BereitZeile } from './bereit.ts'
+import { abonnieren, schnappschuss, oeffnenStarten, ausblenden, ausblendenBereinigen, sitzung, endmeldungGesehen } from './kaffeeKachelSitzung.ts'
+import { browserAnzeigeUmgebung, kachelAnmelden, nachSichtbarerAnzeige } from './kaffeeKachelLebenszyklus.ts'
 import './kaffeeKachel.css'
 
 const QUELLEN: KachelQuellen = { listBeanBatches, listBeans, leseSpiegel: (key) => getKaffeeStoreValue<unknown>(key) }
@@ -19,13 +19,8 @@ const MELDUNG_MS = 6000
 
 const datum = (wert: Date) => dateFormatter({ day: 'numeric', month: 'short' }).format(wert)
 
-/**
- * Dashboard tile "Kaffee" (T1 §7): opened batches with their default profile, the profile choice with
- * "★ als Standard", and the advice's suggestions. A compact toggle in the top bar opens the panel; the
- * dashboard grid has no free cell for a permanent tile.
- */
-export function KaffeeKachel() {
-  const [offen, setOffen] = useState(false)
+/** Coffee content opened by the existing sidebar menu; tablet writes remain plugin-owned. */
+export function KaffeeKachel({ onClose }: { onClose: () => void }) {
   const [stand, setStand] = useState<KachelStand | null>(null)
   const [ladefehler, setLadefehler] = useState<Meldung | null>(null)
   const [aktion, setAktion] = useState<string | null>(null)
@@ -35,6 +30,9 @@ export function KaffeeKachel() {
   const ladeNr = useRef(0)
   const gemountet = useRef(true)
   const laufend = useRef(false)
+  const meldungsElement = useRef<HTMLParagraphElement>(null)
+  const endmeldung = offeneEndmeldung ? oeffnenMeldung(offeneEndmeldung) : null
+  const angezeigteMeldung = endmeldung ?? meldung
 
   // Only the latest load may update the state; an older, slower answer is dropped.
   const laden = useStableEvent(async () => {
@@ -58,26 +56,33 @@ export function KaffeeKachel() {
 
   useEffect(() => {
     gemountet.current = true
-    void laden()
+    const abmelden = kachelAnmelden(sitzung(), laden)
     const stop = automatischAktualisieren(() => { void laden() })
     return () => {
       gemountet.current = false
+      abmelden()
       stop()
     }
   }, [laden])
 
-  const beendet = useStableEvent((stand: OeffnenStand) => {
-    setMeldung(oeffnenMeldung(stand))
-    if (nachladen(stand)) void laden()
-  })
-
-  // Consume completion both while mounted and after returning from another screen.
+  // Reading or mounting is not seeing: acknowledge only feedback that survived a visible paint.
   useEffect(() => {
-    const stand = endmeldungAbholen()
-    if (stand) beendet(stand)
-  }, [offeneEndmeldung, beendet])
+    if (!offeneEndmeldung) return
+    const text = oeffnenMeldung(offeneEndmeldung)
+    if (!text) {
+      // Unaccepted errors are already owned by their row, with no second panel alert.
+      endmeldungGesehen(offeneEndmeldung)
+      return
+    }
+    const element = meldungsElement.current
+    if (!element) return
+    return nachSichtbarerAnzeige(() => {
+      setMeldung(text)
+      endmeldungGesehen(offeneEndmeldung)
+    }, browserAnzeigeUmgebung(element))
+  }, [offeneEndmeldung])
 
-  const meldungLaeuftAb = meldungDarfAblaufen(meldung, offen)
+  const meldungLaeuftAb = meldungDarfAblaufen(meldung, true) && !endmeldung
   useEffect(() => {
     if (!meldungLaeuftAb) return
     const timer = window.setTimeout(() => setMeldung(null), MELDUNG_MS)
@@ -160,25 +165,19 @@ export function KaffeeKachel() {
   }
 
   return <div className="kaffee-kachel">
-    <button type="button" className={`kaffee-kachel__toggle${banner.length ? ' kaffee-kachel__toggle--warnung' : ''}`}
-      aria-expanded={offen} aria-controls="kaffee-kachel-panel" {...pillAttribute(offen, stand?.claude)}
-      onClick={() => setOffen(!offen)}>
-      <span>{t('kaffeeKachel.title')}</span>
-      {stand && zeilen.length + stand.bereit.length > 0 && <span className="kaffee-kachel__anzahl">{zeilen.length + stand.bereit.length}</span>}
-    </button>
-    {offen && <section id="kaffee-kachel-panel" className="kaffee-kachel__panel" aria-label={t('kaffeeKachel.title')}>
+    <section id="kaffee-kachel-panel" className="kaffee-kachel__panel" aria-label={t('kaffeeKachel.title')}>
       <header className="kaffee-kachel__kopf">
         <h2>{t('kaffeeKachel.title')}</h2>
-        <button type="button" className="kaffee-kachel__schliessen" aria-label={t('kaffeeKachel.close')} onClick={() => setOffen(false)}>×</button>
+        <button type="button" className="kaffee-kachel__schliessen" aria-label={t('kaffeeKachel.close')} onClick={onClose}>×</button>
       </header>
       {banner.map((key) => <p key={key} className="kaffee-kachel__banner" role="status">{t(key)}</p>)}
-      {meldung && <p className={`kaffee-kachel__meldung kaffee-kachel__meldung--${meldung.ton}`} role={meldung.ton === 'fehler' ? 'alert' : 'status'}>{meldungText(meldung)}</p>}
+      {angezeigteMeldung && <p ref={meldungsElement} className={`kaffee-kachel__meldung kaffee-kachel__meldung--${angezeigteMeldung.ton}`} role={angezeigteMeldung.ton === 'fehler' ? 'alert' : 'status'}>{meldungText(angezeigteMeldung)}</p>}
       {ladefehler && <p className="kaffee-kachel__meldung kaffee-kachel__meldung--fehler" role="alert">{meldungText(ladefehler)}</p>}
       {!stand && !ladefehler && <p className="kaffee-kachel__leer">{t('kaffeeKachel.loading')}</p>}
       {stand && zeilen.length === 0 && <p className="kaffee-kachel__leer">{t('kaffeeKachel.empty')}</p>}
       {zeilen.length > 0 && <ul className="kaffee-kachel__liste">{zeilen.map(zeileAnzeigen)}</ul>}
       {stand && <BereitListe zeilen={stand.bereit} staende={oeffnenStaende} laufend={oeffnenLaeuft}
         geoeffneteIds={new Set(zeilen.map((zeile) => zeile.decaidBatchId))} onOeffnen={oeffnen} />}
-    </section>}
+    </section>
   </div>
 }

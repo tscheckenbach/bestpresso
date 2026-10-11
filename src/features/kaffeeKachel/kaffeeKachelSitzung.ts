@@ -44,14 +44,16 @@ export function sitzungFuerTest(api: Pick<KaffeeSyncApi, 'chargeOeffnen' | 'oeff
       if (neu.size !== stand.ausgeblendet.size) aendern({ ausgeblendet: neu })
     },
     endmeldungAbholen(): OeffnenStand | null {
-      const ende = stand.offeneEndmeldung
-      if (ende) aendern({ offeneEndmeldung: null })
-      return ende
+      return stand.offeneEndmeldung
+    },
+    endmeldungGesehen(ende: OeffnenStand): void {
+      // A delayed acknowledgement must never clear a newer completion.
+      if (stand.offeneEndmeldung === ende) aendern({ offeneEndmeldung: null })
     },
   }
 }
 
-type KaffeeKachelSitzung = ReturnType<typeof sitzungFuerTest>
+export type KaffeeKachelSitzung = ReturnType<typeof sitzungFuerTest>
 let singleton: KaffeeKachelSitzung | undefined
 
 export function sitzung(): KaffeeKachelSitzung {
@@ -66,3 +68,4 @@ export const oeffnenStarten = (zeile: BereitZeile): boolean => sitzung().oeffnen
 export const ausblenden = (id: string): void => sitzung().ausblenden(id)
 export const ausblendenBereinigen = (zeilen: KachelZeile[]): void => sitzung().ausblendenBereinigen(zeilen)
 export const endmeldungAbholen = (): OeffnenStand | null => sitzung().endmeldungAbholen()
+export const endmeldungGesehen = (ende: OeffnenStand): void => sitzung().endmeldungGesehen(ende)

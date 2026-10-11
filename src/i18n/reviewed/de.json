@@ -5035,10 +5035,6 @@
     "source": "Coffee",
     "translation": "Kaffee"
   },
-  "kaffeeKachel.open": {
-    "source": "Show coffees",
-    "translation": "Kaffees anzeigen"
-  },
   "kaffeeKachel.close": {
     "source": "Close coffee panel",
     "translation": "Kaffee-Bereich schließen"
@@ -5260,5 +5256,17 @@
   "kaffeeKachel.meldung.bohneNichtGefunden": {
     "source": "This coffee was not found. The list is being refreshed …",
     "translation": "Dieser Kaffee wurde nicht gefunden. Die Liste wird aktualisiert …"
+  },
+  "kaffeeKachel.menuLabel": {
+    "source": "Coffee",
+    "translation": "Kaffee"
+  },
+  "kaffeeKachel.menuKeywords": {
+    "source": "coffee beans batches profiles opening suggestions",
+    "translation": "Kaffee Bohnen Chargen Profile Öffnen Vorschläge"
+  },
+  "kaffeeKachel.menuDescription": {
+    "source": "Opened coffees, profiles and ready batches.",
+    "translation": "Geöffnete Kaffees, Profile und bereitliegende Chargen."
   }
 }

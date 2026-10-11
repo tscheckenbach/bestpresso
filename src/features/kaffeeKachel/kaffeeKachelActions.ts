@@ -136,12 +136,6 @@ export function bannerKeys(claude: ProfilSpiegel['claude'] | undefined): BannerK
   return keys
 }
 
-/** Accessible warning text remains available while the panel is closed. */
-export function pillAttribute(offen: boolean, claude: ProfilSpiegel['claude'] | undefined): { 'aria-label': string; title: string } {
-  const text = [t(offen ? 'kaffeeKachel.close' : 'kaffeeKachel.open'), ...bannerKeys(claude).map((key) => t(key))].join(' · ')
-  return { 'aria-label': text, title: text }
-}
-
 /** Repeat advice has a local title; other supported kinds retain their service title. */
 export function optionAnzeige(option: KachelOption): { titelKey: 'kaffeeKachel.option.wiederholen' | null; titel: string; begruendung: string | null } {
   const titelKey = option.art === 'wiederholen' ? 'kaffeeKachel.option.wiederholen' : null
