@@ -19,8 +19,8 @@ export interface SpiegelProfil {
 
 /** Option element for `ausloeser='shot'` (T1-E9); `profil_titel` is the working profile it targets (T1-E6). */
 export interface SpiegelOption {
-  nr?: number
-  /** Includes `wiederholen` (E16); future kinds are accepted defensively. */
+  nr?: number | string | null
+  /** Only plugin-supported kinds, including `wiederholen` (E16), are offered. */
   art?: string
   titel_kurz?: string
   aenderungen?: { schritt?: number | string; feld?: string; alt?: unknown; neu?: unknown }[]
@@ -95,13 +95,11 @@ export function zahlOderNull(wert: unknown): number | null {
   return Number.isFinite(zahl) ? zahl : null
 }
 
-/**
- * `option_nr` for `option-anwenden`: the element's own positive integer `nr` if it carries one, otherwise its
- * 1-based position in `optionen[]`. Controller assumption R-S8 - kept in this one place so aligning with the
- * plugin stays a one-line change.
- */
-export function optionNr(option: { nr?: unknown }, index: number): number {
-  return typeof option.nr === 'number' && Number.isInteger(option.nr) && option.nr > 0 ? option.nr : index + 1
+/** Match the plugin: only absent nr uses position; unusable explicit numbers are not offered. */
+export function optionNr(option: { nr?: unknown }, index: number): number | null {
+  if (option.nr === undefined) return index + 1
+  const nr = zahlOderNull(option.nr)
+  return nr !== null && Number.isInteger(nr) && nr > 0 ? nr : null
 }
 
 /** Coerces whatever the store returned into the mirror shape, or undefined when it is not an object at all. */
@@ -124,8 +122,11 @@ function kachelProfil(roh: unknown): KachelProfil | null {
 
 function kachelOption(roh: unknown, index: number): KachelOption | null {
   if (!istObjekt(roh)) return null
+  if (typeof roh.art !== 'string' || !['profil_aenderung', 'profilwechsel', 'workflow', 'wiederholen'].includes(roh.art)) return null
+  const nr = optionNr(roh, index)
+  if (nr === null) return null
   const titelKurz = textOderNull(roh.titel_kurz)
-  // Repeat has a translated title; unknown kinds need a service title to remain usable.
+  // Repeat has a translated title; other supported kinds need a service title.
   if (!titelKurz && roh.art !== 'wiederholen') return null
   const konfidenz = typeof roh.konfidenz === 'number' && Number.isFinite(roh.konfidenz) && roh.konfidenz >= 0 && roh.konfidenz <= 1 ? roh.konfidenz : null
   const erwartung = istObjekt(roh.erwartung)
@@ -133,7 +134,7 @@ function kachelOption(roh: unknown, index: number): KachelOption | null {
     : null
   const hatErwartung = erwartung && (erwartung.zeit_s !== null || erwartung.geschmack !== null || erwartung.ey !== null)
   return {
-    nr: optionNr(roh, index),
+    nr,
     art: textOderNull(roh.art),
     titelKurz: titelKurz ?? '',
     begruendung: textOderNull(roh.begruendung),

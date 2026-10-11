@@ -308,9 +308,9 @@ test('editor wires notification after getProfile and both verification checks, b
   assert.doesNotMatch(source, /await meldeProfilGespeichert/)
 })
 
-test('wizard wires one notification after saveNewProfile and workflow, before saved UI state', () => {
+test('S-3: wizard notifies after profile creation before the fallible workflow write', () => {
   const source = readFileSync(new URL('../src/features/newCoffee/NewCoffeeWizard.tsx', import.meta.url), 'utf8')
-  assert.match(source, /const result = await saveNewProfile\(baseRecord,[\s\S]*?if \(!result\.created\) throw[\s\S]*?const created = result\.record\s+await applyGrindToWorkflow\(created, \{[^}]*\}\)\s+meldeNeueSorte\(\{\s*beanId: state\.entities\.beanId,\s*created, baseRecord, dose: state\.base\.dose, targetYield: saveTargetYield,\s*\}\)\s+dispatch\(\{ type: 'patchSave'/)
+  assert.ok(/const result = await saveNewProfile\(baseRecord,[\s\S]*?if \(!result\.created\) throw[\s\S]*?const created = result\.record\s+meldeNeueSorte\(\{\s*beanId: state\.entities\.beanId,\s*created, baseRecord, dose: state\.base\.dose, targetYield: saveTargetYield,\s*\}\)\s+await applyGrindToWorkflow\(created, \{[^}]*\}\)\s+dispatch\(\{ type: 'patchSave'/.test(source), 'neue-sorte must be sent before workflow writes')
   assert.equal(source.match(/\bmeldeNeueSorte\(/g)?.length, 1)
   assert.doesNotMatch(source, /await meldeNeueSorte/)
 })

@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
+import { readFileSync } from 'node:fs'
+import postcss from 'postcss'
 import * as actions from '../src/features/kaffeeKachel/kaffeeKachelActions.ts'
 import { kachelZeilen } from '../src/features/kaffeeKachel/kaffeeKachelData.ts'
 import type { ProfilSpiegel } from '../src/features/kaffeeKachel/kaffeeKachelData.ts'
@@ -18,8 +20,8 @@ const row = (optionen: unknown[] = []) => kachelZeilen(
 const repeat = { art: 'wiederholen', aenderungen: [], begruendung: 'Streuung bei gleichen Einstellungen', konfidenz: null }
 const response = (status: number, daten: unknown) => new Response(JSON.stringify(daten), { status })
 
-test('E16: mirror repeat has its own display key, full reason and no change list; future kinds degrade safely', async () => {
-  const zeile = row([repeat, { art: 'future_kind', titel_kurz: 'Future advice' }, { art: 'future_kind' }, null])
+test('E16: mirror repeat has its own display key, full reason and no change list; unsupported kinds are omitted', async () => {
+  const zeile = row([repeat, { art: 'workflow', titel_kurz: 'Supported advice' }, { art: 'future_kind', titel_kurz: 'Future advice' }, { art: 'future_kind' }, null])
   assert.equal(zeile.optionen?.optionen.length, 2)
   const option = zeile.optionen!.optionen[0]
   assert.equal(option.nr, 1)
@@ -35,7 +37,7 @@ test('E16: mirror repeat has its own display key, full reason and no change list
       assert.equal(anzeige.begruendung, repeat.begruendung)
       assert.equal('aenderungen' in anzeige, false)
       assert.deepEqual(actions.optionDetails(option), [])
-      assert.equal(actions.optionAnzeige(zeile.optionen!.optionen[1]).titel, 'Future advice')
+      assert.equal(actions.optionAnzeige(zeile.optionen!.optionen[1]).titel, 'Supported advice')
       assert.equal(zeile.optionen!.optionen[1].nr, 2)
     }
     assert.equal(actions.optionAnzeige(zeile.optionen!.optionen[1]).titelKey, null)
@@ -120,6 +122,10 @@ test('B2: all tile actions translate all known plugin errors and never display r
     ['speicher noch nicht gelesen', 'kaffeeKachel.meldung.speicherNochNichtGelesen'],
     ['netzfehler', 'kaffeeKachel.meldung.netz'],
     ['charge unbekannt', 'kaffeeKachel.bereit.chargeUnbekannt'],
+    ['charge nicht gefunden', 'kaffeeKachel.bereit.chargeUnbekannt'],
+    ['bohne nicht gefunden', 'kaffeeKachel.meldung.bohneNichtGefunden'],
+    ['art ungueltig', 'kaffeeKachel.meldung.optionUnbekannt'],
+    ['analyse laeuft', 'kaffeeKachel.bereit.analyseLaeuft'],
     ['schon geoeffnet', 'kaffeeKachel.bereit.schonGeoeffnet'],
     ['dienst nicht erreichbar', 'kaffeeKachel.bereit.dienstNichtErreichbar'],
     ['http 502', 'kaffeeKachel.meldung.fehler'],
@@ -164,4 +170,16 @@ test('B2: Decaid loading failure becomes a translated hint without English servi
       assert.doesNotMatch(hint, /Decaid|500|returned/)
     }
   } finally { setActiveLanguage('en') }
+})
+
+test('E16-M1: production CSS clamps the first option span to two lines for WebView 91', () => {
+  const css = postcss.parse(readFileSync(new URL('../src/features/kaffeeKachel/kaffeeKachel.css', import.meta.url), 'utf8'))
+  const declarations = new Map<string, string>()
+  css.walkRules('.kaffee-kachel__option span:first-of-type', (rule) => {
+    rule.walkDecls((decl) => { declarations.set(decl.prop, decl.value) })
+  })
+  assert.equal(declarations.get('display'), '-webkit-box')
+  assert.equal(declarations.get('-webkit-line-clamp'), '2')
+  assert.equal(declarations.get('-webkit-box-orient'), 'vertical')
+  assert.equal(declarations.get('overflow'), 'hidden')
 })

@@ -5060,8 +5060,8 @@
     "translation": "geöffnet am {date}"
   },
   "kaffeeKachel.noDefault": {
-    "source": "No default profile",
-    "translation": "Kein Standardprofil"
+    "source": "no profile – choose an alternative",
+    "translation": "kein Profil – Alternative wählen"
   },
   "kaffeeKachel.grams": {
     "source": "{value} g",
@@ -5252,5 +5252,13 @@
   "kaffeeKachel.meldung.speicherNochNichtGelesen": {
     "source": "Coffee data is still loading. Please wait a moment and try again.",
     "translation": "Kaffeedaten werden noch geladen. Bitte kurz warten und erneut versuchen."
+  },
+  "kaffeeKachel.bereit.analyseLaeuft": {
+    "source": "A calculation is already running for this batch. The list is being refreshed …",
+    "translation": "Für diese Charge läuft schon eine Berechnung. Die Liste wird aktualisiert …"
+  },
+  "kaffeeKachel.meldung.bohneNichtGefunden": {
+    "source": "This coffee was not found. The list is being refreshed …",
+    "translation": "Dieser Kaffee wurde nicht gefunden. Die Liste wird aktualisiert …"
   }
 }

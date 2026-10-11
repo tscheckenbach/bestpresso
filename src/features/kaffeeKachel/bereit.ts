@@ -77,7 +77,8 @@ export function oeffnenZustand(lauf: OeffnenLauf | undefined, profilSpiegel: unk
 
 export function oeffnenFehlerKey(antwort: SyncErgebnis) {
   if (!antwort.ok) {
-    if (antwort.fehler === SYNC_FEHLER.chargeUnbekannt) return 'kaffeeKachel.bereit.chargeUnbekannt'
+    if (antwort.fehler === SYNC_FEHLER.chargeUnbekannt || antwort.fehler === SYNC_FEHLER.chargeNichtGefunden) return 'kaffeeKachel.bereit.chargeUnbekannt'
+    if (antwort.fehler === SYNC_FEHLER.analyseLaeuft) return 'kaffeeKachel.bereit.analyseLaeuft'
     if (antwort.fehler === SYNC_FEHLER.schonGeoeffnet) return 'kaffeeKachel.bereit.schonGeoeffnet'
     if (antwort.fehler === SYNC_FEHLER.dienstNichtErreichbar) return 'kaffeeKachel.bereit.dienstNichtErreichbar'
     if (antwort.status === null) return 'kaffeeKachel.bereit.netz'
@@ -118,11 +119,12 @@ export function sichtbareBereitZeilen(zeilen: readonly BereitZeile[], staende: R
 
 export function oeffnenGesperrt(stand: OeffnenStand | undefined, laufend: boolean): boolean {
   return laufend || stand?.zustand === 'berechnet' || stand?.angenommen === true
-    || stand?.hinweis === 'kaffeeKachel.bereit.zeitAbgelaufen' || stand?.hinweis === 'kaffeeKachel.bereit.schonGeoeffnet'
+    || stand?.hinweis === 'kaffeeKachel.bereit.zeitAbgelaufen' || stand?.hinweis === 'kaffeeKachel.bereit.schonGeoeffnet' || stand?.hinweis === 'kaffeeKachel.bereit.analyseLaeuft'
 }
 
 export function nachladen(stand: OeffnenStand): boolean {
   return (stand.angenommen && (stand.zustand === 'fertig' || stand.zustand === 'kein_profil'))
+    || stand.hinweis === 'kaffeeKachel.bereit.analyseLaeuft'
     || stand.hinweis === 'kaffeeKachel.bereit.schonGeoeffnet' || stand.hinweis === 'kaffeeKachel.bereit.chargeUnbekannt'
     || stand.hinweis === 'kaffeeKachel.bereit.zeitAbgelaufen'
 }
@@ -227,9 +229,9 @@ export class OeffnenAbfrage {
       catch { antwort = { ok: false, status: null, fehler: SYNC_FEHLER.netz } }
       if (!gueltig()) return
       const id = antwort.ok ? antwort.daten.charge_id : undefined
-      if (!antwort.ok || antwort.status !== 202 || !(text(id) || (typeof id === 'number' && Number.isFinite(id)))) {
+      if (!antwort.ok || !(text(id) || (typeof id === 'number' && Number.isFinite(id)))) {
         // A stale snapshot must not allow opening an already opened batch again while reloading.
-        if (!antwort.ok && antwort.fehler === SYNC_FEHLER.schonGeoeffnet) this.angenommen.add(zeile.decaidBatchId)
+        if (!antwort.ok && (antwort.fehler === SYNC_FEHLER.schonGeoeffnet || antwort.fehler === SYNC_FEHLER.analyseLaeuft)) this.angenommen.add(zeile.decaidBatchId)
         melden('fehler', oeffnenFehlerKey(antwort))
         return
       }

@@ -121,11 +121,11 @@ test('options keep their 1-based position as option number, null confidence stay
 
 test('option number: own nr wins, otherwise the position; unusable options are skipped without renumbering', () => {
   assert.equal(optionNr({ nr: 5 }, 0), 5)
-  assert.equal(optionNr({ nr: 0 }, 0), 1)
-  assert.equal(optionNr({ nr: '2' }, 3), 4)
+  assert.equal(optionNr({ nr: 0 }, 0), null)
+  assert.equal(optionNr({ nr: '2' }, 3), 2)
   assert.equal(optionNr({}, 2), 3)
   const roh = spiegel()
-  roh.kaffees['bean-mex'].optionen = { analyse_id: 9, optionen: [null, { titel_kurz: '' }, { titel_kurz: 'Bloom kürzer', konfidenz: 1.7 }] } as never
+  roh.kaffees['bean-mex'].optionen = { analyse_id: 9, optionen: [null, { titel_kurz: '' }, { art: 'profil_aenderung', titel_kurz: 'Bloom kürzer', konfidenz: 1.7 }] } as never
   const [zeile] = kachelZeilen([batch('b-open', 'bean-mex')], beans, roh, JETZT)
   assert.deepEqual(zeile.optionen?.optionen.map((option) => [option.nr, option.titelKurz, option.konfidenz]), [[3, 'Bloom kürzer', null]])
 })
@@ -229,4 +229,40 @@ test('a 2xx answer with an empty body is still a success (the tablet already act
   const ergebnis = await kaffeeSyncApi.optionAnwenden(77, 1)
   assert.equal(ergebnis.ok, true)
   assert.deepEqual(ergebnis.daten, {})
+})
+
+test('S-4: only missing nr falls back to position; invalid explicit nr is omitted without shifting', () => {
+  assert.equal(optionNr({ nr: undefined }, 4), 5)
+  assert.equal(optionNr({ nr: ' 2 ' }, 0), 2)
+  for (const nr of [null, 0, '0', -1, 1.5, '1.5', '', 'bad', true, NaN, Infinity]) {
+    assert.equal(optionNr({ nr }, 3), null, String(nr))
+  }
+  const roh = spiegel()
+  roh.kaffees['bean-mex'].optionen = { analyse_id: 9, optionen: [
+    { nr: '3', art: 'workflow', titel_kurz: 'Own 3' },
+    { nr: null, art: 'workflow', titel_kurz: 'Invalid' },
+    { nr: 0, art: 'workflow', titel_kurz: 'Invalid zero' },
+    { art: 'workflow', titel_kurz: 'Position 4' },
+    { nr: '2', art: 'workflow', titel_kurz: 'Own 2' },
+  ] } as unknown as NonNullable<typeof roh.kaffees[string]['optionen']>
+  const [row] = kachelZeilen([batch('b-open', 'bean-mex')], beans, roh, JETZT)
+  assert.deepEqual(row.optionen?.optionen.map((o) => [o.nr, o.titelKurz]), [[3, 'Own 3'], [4, 'Position 4'], [2, 'Own 2']])
+})
+
+test('S-6: only plugin-supported option kinds are offered; filtering preserves position, repeat needs no service title', () => {
+  const roh = spiegel()
+  roh.kaffees['bean-mex'].optionen = { analyse_id: 6, optionen: [
+    { art: 'future_kind', titel_kurz: 'Unsupported' },
+    { titel_kurz: 'No kind' },
+    { art: 'profil_aenderung', titel_kurz: 'Change' },
+    { art: 'profilwechsel', titel_kurz: 'Switch' },
+    { art: 'workflow', titel_kurz: 'Workflow' },
+    { art: 'wiederholen', aenderungen: [] },
+    { art: 'workflow', titel_kurz: '' },
+    { art: ['workflow'], titel_kurz: 'Array kind' },
+    { art: { toString: 7 }, titel_kurz: 'Object kind' },
+    { art: true, titel_kurz: 'Boolean kind' },
+  ] } as unknown as NonNullable<typeof roh.kaffees[string]['optionen']>
+  const [row] = kachelZeilen([batch('b-open', 'bean-mex')], beans, roh, JETZT)
+  assert.deepEqual(row.optionen?.optionen.map((o) => [o.nr, o.art]), [[3, 'profil_aenderung'], [4, 'profilwechsel'], [5, 'workflow'], [6, 'wiederholen']])
 })

@@ -18,6 +18,7 @@ export type Meldung =
     key: 'kaffeeKachel.meldung.vorgemerkt' | 'kaffeeKachel.meldung.profilNichtGefunden' | 'kaffeeKachel.meldung.kaffeeOhneProfil'
       | 'kaffeeKachel.meldung.optionVeraltet' | 'kaffeeKachel.meldung.optionBereitsAngewandt' | 'kaffeeKachel.meldung.optionUnbekannt'
       | 'kaffeeKachel.meldung.laeuft' | 'kaffeeKachel.meldung.ausgangVoll' | 'kaffeeKachel.meldung.fehler'
+      | 'kaffeeKachel.meldung.bohneNichtGefunden' | 'kaffeeKachel.bereit.analyseLaeuft'
       | 'kaffeeKachel.meldung.netz' | 'kaffeeKachel.meldung.speicherNochNichtGelesen'
       | 'kaffeeKachel.meldung.gewaehltOhneTitel' | 'kaffeeKachel.meldung.wiederholen' | 'kaffeeKachel.loadError'
       | 'kaffeeKachel.bereit.chargeUnbekannt' | 'kaffeeKachel.bereit.schonGeoeffnet' | 'kaffeeKachel.bereit.dienstNichtErreichbar'
@@ -36,6 +37,7 @@ export function meldungText(meldung: Meldung): string {
 }
 
 export function oeffnenMeldung(stand: OeffnenStand): Meldung | null {
+  if (stand.zustand === 'fehler' && !stand.angenommen) return null
   const key = hinweisKey(stand)
   if (!key || stand.zustand === 'berechnet') return null
   return { ton: stand.zustand === 'fertig' ? 'erfolg' : stand.zustand === 'fehler' ? 'fehler' : 'hinweis',
@@ -54,11 +56,15 @@ function fehlerMeldung(ergebnis: Extract<SyncErgebnis, { ok: false }>): Meldung 
     case SYNC_FEHLER.kaffeeOhneProfil: return { ton: 'hinweis', key: 'kaffeeKachel.meldung.kaffeeOhneProfil' }
     case SYNC_FEHLER.optionVeraltet: return { ton: 'hinweis', key: 'kaffeeKachel.meldung.optionVeraltet' }
     case SYNC_FEHLER.optionBereitsAngewandt: return { ton: 'hinweis', key: 'kaffeeKachel.meldung.optionBereitsAngewandt' }
+    case SYNC_FEHLER.artUngueltig:
     case SYNC_FEHLER.optionUnbekannt: return { ton: 'hinweis', key: 'kaffeeKachel.meldung.optionUnbekannt' }
     case SYNC_FEHLER.laeuft: return { ton: 'hinweis', key: 'kaffeeKachel.meldung.laeuft' }
     case SYNC_FEHLER.ausgangVoll: return { ton: 'fehler', key: 'kaffeeKachel.meldung.ausgangVoll' }
     case SYNC_FEHLER.speicherNochNichtGelesen: return { ton: 'hinweis', key: 'kaffeeKachel.meldung.speicherNochNichtGelesen' }
     case SYNC_FEHLER.netz: return { ton: 'fehler', key: 'kaffeeKachel.meldung.netz' }
+    case SYNC_FEHLER.bohneNichtGefunden: return { ton: 'hinweis', key: 'kaffeeKachel.meldung.bohneNichtGefunden' }
+    case SYNC_FEHLER.analyseLaeuft: return { ton: 'hinweis', key: 'kaffeeKachel.bereit.analyseLaeuft' }
+    case SYNC_FEHLER.chargeNichtGefunden:
     case SYNC_FEHLER.chargeUnbekannt: return { ton: 'hinweis', key: 'kaffeeKachel.bereit.chargeUnbekannt' }
     case SYNC_FEHLER.schonGeoeffnet: return { ton: 'hinweis', key: 'kaffeeKachel.bereit.schonGeoeffnet' }
     case SYNC_FEHLER.dienstNichtErreichbar: return { ton: 'fehler', key: 'kaffeeKachel.bereit.dienstNichtErreichbar' }
@@ -81,6 +87,9 @@ function waehlenErgebnis(ergebnis: SyncErgebnis, titel: string | undefined): Akt
     return { meldung: gesetzt?.trim()
       ? { ton: 'erfolg', key: 'kaffeeKachel.meldung.gewaehlt', titel: gesetzt }
       : { ton: 'erfolg', key: 'kaffeeKachel.meldung.gewaehltOhneTitel' } }
+  }
+  if (titel === undefined && ergebnis.fehler === SYNC_FEHLER.profilNichtGefunden && ergebnis.daten?.profil_titel == null) {
+    return { meldung: { ton: 'hinweis', key: 'kaffeeKachel.meldung.kaffeeOhneProfil' } }
   }
   return { meldung: fehlerMeldung(ergebnis) }
 }
@@ -133,7 +142,7 @@ export function pillAttribute(offen: boolean, claude: ProfilSpiegel['claude'] | 
   return { 'aria-label': text, title: text }
 }
 
-/** Repeat advice has a local title; all other kinds retain their service title, including future kinds. */
+/** Repeat advice has a local title; other supported kinds retain their service title. */
 export function optionAnzeige(option: KachelOption): { titelKey: 'kaffeeKachel.option.wiederholen' | null; titel: string; begruendung: string | null } {
   const titelKey = option.art === 'wiederholen' ? 'kaffeeKachel.option.wiederholen' : null
   return { titelKey, titel: titelKey ? t(titelKey) : option.titelKurz, begruendung: option.begruendung }

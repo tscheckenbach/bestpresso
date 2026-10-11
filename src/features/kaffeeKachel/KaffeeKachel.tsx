@@ -1,16 +1,17 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { dateFormatter, t } from '../../i18n/index.ts'
 import { useStableEvent } from '../../utils/useStableEvent.ts'
 import { getKaffeeStoreValue, listBeanBatches, listBeans } from '../newCoffee/newCoffeeApi.ts'
 import type { KachelOption, KachelZeile } from './kaffeeKachelData.ts'
 import {
-  ausblendenBereinigen, automatischAktualisieren, bannerKeys, chargeWaehlen, dosisErtragText, kachelLaden, ladefehlerMeldung, meldungDarfAblaufen, meldungText, optionAnzeige, optionDetails, pillAttribute,
+  automatischAktualisieren, bannerKeys, chargeWaehlen, dosisErtragText, kachelLaden, ladefehlerMeldung, meldungDarfAblaufen, meldungText, optionAnzeige, optionDetails, pillAttribute,
   oeffnenMeldung, optionWaehlen, profilWaehlen, sichtbareOptionen, standardSetzen, type AktionsErgebnis, type KachelQuellen, type KachelStand, type Meldung,
 } from './kaffeeKachelActions.ts'
 import { kaffeeSyncApi } from './kaffeeSyncApi.ts'
 import { BereitListe } from './BereitListe.tsx'
-import { nachladen, OeffnenAbfrage } from './bereit.ts'
+import { nachladen } from './bereit.ts'
 import type { BereitZeile, OeffnenStand } from './bereit.ts'
+import { abonnieren, schnappschuss, oeffnenStarten, ausblenden, ausblendenBereinigen, endmeldungAbholen } from './kaffeeKachelSitzung.ts'
 import './kaffeeKachel.css'
 
 const QUELLEN: KachelQuellen = { listBeanBatches, listBeans, leseSpiegel: (key) => getKaffeeStoreValue<unknown>(key) }
@@ -29,14 +30,11 @@ export function KaffeeKachel() {
   const [ladefehler, setLadefehler] = useState<Meldung | null>(null)
   const [aktion, setAktion] = useState<string | null>(null)
   const [meldung, setMeldung] = useState<Meldung | null>(null)
-  const [ausgeblendet, setAusgeblendet] = useState<ReadonlySet<string>>(() => new Set())
+  const { ausgeblendet, staende: oeffnenStaende, laeuft: oeffnenLaeuft, offeneEndmeldung } = useSyncExternalStore(abonnieren, schnappschuss)
   const [auswahl, setAuswahl] = useState<string | null>(null)
   const ladeNr = useRef(0)
   const gemountet = useRef(true)
   const laufend = useRef(false)
-  const abfrage = useRef<OeffnenAbfrage | null>(null)
-  const [oeffnenStaende, setOeffnenStaende] = useState<ReadonlyMap<string, OeffnenStand>>(() => new Map())
-  const [oeffnenLaeuft, setOeffnenLaeuft] = useState(false)
 
   // Only the latest load may update the state; an older, slower answer is dropped.
   const laden = useStableEvent(async () => {
@@ -47,33 +45,15 @@ export function KaffeeKachel() {
       setStand(neu)
       setLadefehler(null)
       // A failed mirror read shows no options at all; keep the hidden set until the mirror answers again.
-      if (neu.spiegelGelesen) setAusgeblendet((alt) => ausblendenBereinigen(alt, neu.zeilen))
+      if (neu.spiegelGelesen) ausblendenBereinigen(neu.zeilen)
     } catch (error) {
       if (!gemountet.current || nr !== ladeNr.current) return
       setLadefehler(ladefehlerMeldung(error))
     }
   })
 
-  const beendet = useStableEvent((stand: OeffnenStand) => {
-    setMeldung(oeffnenMeldung(stand))
-    if (nachladen(stand)) void laden()
-  })
-
-  // The query belongs to the tile, so closing the panel preserves polling, feedback and tap locks.
-  useEffect(() => {
-    const neu = new OeffnenAbfrage(kaffeeSyncApi, () => getKaffeeStoreValue<unknown>('profile'), (stand) => {
-      setOeffnenStaende((alt) => new Map(alt).set(stand.zeile.decaidBatchId, stand))
-      setOeffnenLaeuft(stand.zustand === 'berechnet')
-    }, beendet)
-    abfrage.current = neu
-    return () => {
-      neu.stop()
-      abfrage.current = null
-    }
-  }, [beendet])
-
   const oeffnen = (zeile: BereitZeile) => {
-    if (abfrage.current?.start(zeile)) setMeldung(null)
+    if (oeffnenStarten(zeile)) setMeldung(null)
   }
 
   useEffect(() => {
@@ -85,6 +65,17 @@ export function KaffeeKachel() {
       stop()
     }
   }, [laden])
+
+  const beendet = useStableEvent((stand: OeffnenStand) => {
+    setMeldung(oeffnenMeldung(stand))
+    if (nachladen(stand)) void laden()
+  })
+
+  // Consume completion both while mounted and after returning from another screen.
+  useEffect(() => {
+    const stand = endmeldungAbholen()
+    if (stand) beendet(stand)
+  }, [offeneEndmeldung, beendet])
 
   const meldungLaeuftAb = meldungDarfAblaufen(meldung, offen)
   useEffect(() => {
@@ -101,10 +92,10 @@ export function KaffeeKachel() {
     setMeldung(null)
     try {
       const ergebnis = await lauf()
+      const analyse = ergebnis.ausblenden
+      if (analyse !== undefined) ausblenden(analyse)
       if (!gemountet.current) return
       setMeldung(ergebnis.meldung)
-      const analyse = ergebnis.ausblenden
-      if (analyse !== undefined) setAusgeblendet((alt) => new Set([...alt, analyse]))
     } finally {
       laufend.current = false
       if (gemountet.current) setAktion(null)

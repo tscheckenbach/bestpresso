@@ -211,7 +211,7 @@ test('Öffnen-Fehler geben Hinweis und erlauben Wiederholung außer bei bereits 
   }
 })
 
-test('Unmount räumt Intervalle/Deadline auf und ignoriert späte Öffnungs-/Status-/Spiegelantworten', async (t) => {
+test('Explizites Stoppen räumt Intervalle/Deadline auf und ignoriert späte Öffnungs-/Status-/Spiegelantworten', async (t) => {
   t.mock.timers.enable({ apis: ['setTimeout', 'setInterval', 'Date'], now: 0 })
   for (const phase of ['start', 'status', 'spiegel']) {
     let resolve: ((v: SyncErgebnis) => void) | undefined
@@ -402,12 +402,12 @@ test('B1: nur Öffnenmeldungen warten auf das Panel; Nachtrag-Meldungen laufen u
   }
 })
 
-test('Verdrahtung: Kachel besitzt Abfrage/Cleanup und Liste erhält Zustände und reine Helfer', () => {
+test('Verdrahtung: Kachel liest Sitzung und Liste erhält Zustände und reine Helfer', () => {
   const src = readFileSync(new URL('../src/features/kaffeeKachel/BereitListe.tsx', import.meta.url), 'utf8')
   const parent = readFileSync(new URL('../src/features/kaffeeKachel/KaffeeKachel.tsx', import.meta.url), 'utf8')
   assert.doesNotMatch(src, /OeffnenAbfrage|useEffect|useState/)
-  assert.match(parent, /new OeffnenAbfrage\(/)
-  assert.match(parent, /neu\.stop\(\)/)
+  assert.match(parent, /useSyncExternalStore\(abonnieren, schnappschuss\)/)
+  assert.doesNotMatch(parent, /new OeffnenAbfrage|\.stop\(\)/)
   assert.ok(parent.includes('meldungDarfAblaufen(meldung, offen)'))
   assert.ok(parent.includes('[meldung, meldungLaeuftAb]'))
   assert.match(parent, /nachladen\(stand\)/)
@@ -415,4 +415,69 @@ test('Verdrahtung: Kachel besitzt Abfrage/Cleanup und Liste erhält Zustände un
   assert.ok(parent.includes('staende={oeffnenStaende}'))
   assert.ok(parent.includes('onOeffnen={oeffnen}'))
   for (const helfer of ['hinweisKey', 'sichtbareBereitZeilen', 'oeffnenGesperrt', 'plural']) assert.ok(src.includes(`${helfer}(`))
+})
+
+test('S-6: analyse laeuft is translated, reloads and locks this batch across remount', async (t) => {
+  const { sitzungFuerTest } = await import('../src/features/kaffeeKachel/kaffeeKachelSitzung.ts')
+  t.mock.timers.enable({ apis: ['setTimeout', 'setInterval'] })
+  const session = sitzungFuerTest({ chargeOeffnen: async () => fehler(409, 'analyse laeuft'), oeffnenStatus: async () => ok({}) }, async () => undefined)
+  const unmount = session.abonnieren(() => {})
+  assert.equal(session.oeffnenStarten(zeile), true)
+  unmount(); await flush()
+  const remount = session.abonnieren(() => {})
+  const stand = session.schnappschuss().staende.get('batch')!
+  assert.equal(stand.hinweis, 'kaffeeKachel.bereit.analyseLaeuft')
+  assert.equal(bereit.nachladen(stand), true)
+  assert.equal(bereit.oeffnenGesperrt(stand, false), true)
+  assert.equal(session.oeffnenStarten(zeile), false)
+  for (const language of ['de', 'en'] as const) {
+    await setActiveLanguage(language)
+    const text = uebersetzen(stand.hinweis!)
+    assert.match(text, language === 'de' ? /Berechnung.*Liste wird aktualisiert/ : /calculation.*list is being refreshed/)
+  }
+  remount()
+})
+
+test('S-7: every 2xx with a valid charge_id starts polling; malformed ids never do', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout', 'setInterval'] })
+  for (let status = 200; status < 300; status++) {
+    const id = status % 2 ? '42' : 42
+    const h = harness({ start: async () => ok({ charge_id: id }, status), status: async () => ok({ status: 'fertig' }), spiegel: async () => spiegel() })
+    h.abfrage.start(zeile); await flush()
+    assert.equal(h.staende[h.staende.length - 1].zustand, 'berechnet', String(status))
+    assert.equal(h.staende[h.staende.length - 1].angenommen, true)
+    t.mock.timers.tick(3000); await flush()
+    assert.deepEqual(h.polls, [id])
+    assert.equal(h.ende[0].zustand, 'fertig')
+  }
+  for (const charge_id of [undefined, null, '', '  ', NaN, Infinity, {}, true]) {
+    const h = harness({ start: async () => ok({ charge_id }, 201) })
+    h.abfrage.start(zeile); await flush()
+    assert.equal(h.ende[0].zustand, 'fehler')
+    t.mock.timers.tick(3000); await flush()
+    assert.equal(h.polls.length, 0)
+  }
+})
+
+test('T2-13-N1: unaccepted errors stay in the row, never become a second tile alert, also after remount', async (t) => {
+  const { sitzungFuerTest } = await import('../src/features/kaffeeKachel/kaffeeKachelSitzung.ts')
+  t.mock.timers.enable({ apis: ['setTimeout', 'setInterval'] })
+  for (const answer of [fehler(null, 'netzfehler'), fehler(503, 'dienst nicht erreichbar'), fehler(409, 'analyse laeuft'), ok({})]) {
+    const session = sitzungFuerTest({ chargeOeffnen: async () => answer, oeffnenStatus: async () => ok({}) }, async () => undefined)
+    const unmount = session.abonnieren(() => {})
+    session.oeffnenStarten(zeile)
+    unmount(); await flush()
+    const remount = session.abonnieren(() => {})
+    const end = session.endmeldungAbholen()!
+    assert.equal(end.zustand, 'fehler')
+    assert.equal(end.angenommen, false)
+    assert.ok(bereit.hinweisKey(end), 'row still owns the error feedback')
+    assert.equal(aktionen.oeffnenMeldung(end), null)
+    assert.equal(session.endmeldungAbholen(), null)
+    remount()
+  }
+  assert.equal(aktionen.oeffnenMeldung(standFuer('fehler', { hinweis: 'kaffeeKachel.bereit.zeitAbgelaufen' })), null)
+  assert.ok(aktionen.oeffnenMeldung(standFuer('fehler', { angenommen: true, hinweis: 'kaffeeKachel.bereit.zeitAbgelaufen' })), 'accepted opening timeout retains tile feedback')
+  assert.ok(aktionen.oeffnenMeldung(standFuer('kein_profil', { angenommen: true })))
+  assert.ok(aktionen.oeffnenMeldung(standFuer('fertig', { angenommen: true })))
 })

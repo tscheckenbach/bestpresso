@@ -303,14 +303,14 @@ export function NewCoffeeWizard({ allProfiles, favoriteProfileSlots, onSetFavori
     // the target yield/temperature above and save again.
     if (!result.created) throw new Error(t('newCoffee.save.duplicate', { name: result.record.profile?.title ?? saveName }))
     const created = result.record
+    meldeNeueSorte({
+      beanId: state.entities.beanId,
+      created, baseRecord, dose: state.base.dose, targetYield: saveTargetYield,
+    })
     await applyGrindToWorkflow(created, {
       ring, dose: state.base.dose, targetYield: saveTargetYield,
       grinderId: state.entities.grinderId, grinderModel: state.entities.grinderModel, beanBatchId: state.entities.batchId,
       coffeeName: state.bean.name, coffeeRoaster: state.bean.roaster,
-    })
-    meldeNeueSorte({
-      beanId: state.entities.beanId,
-      created, baseRecord, dose: state.base.dose, targetYield: saveTargetYield,
     })
     dispatch({ type: 'patchSave', patch: { savedProfileId: created.id } })
     setSavedProfile(created)

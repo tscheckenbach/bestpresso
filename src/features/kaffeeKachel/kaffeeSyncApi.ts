@@ -20,6 +20,10 @@ export const SYNC_FEHLER = {
   ausgangVoll: 'ausgang voll',
   speicherNochNichtGelesen: 'speicher noch nicht gelesen',
   chargeUnbekannt: 'charge unbekannt',
+  chargeNichtGefunden: 'charge nicht gefunden',
+  bohneNichtGefunden: 'bohne nicht gefunden',
+  artUngueltig: 'art ungueltig',
+  analyseLaeuft: 'analyse laeuft',
   schonGeoeffnet: 'schon geoeffnet',
   dienstNichtErreichbar: 'dienst nicht erreichbar',
   /** Skin-side: the request never got an answer (offline, timeout, tablet service down). */

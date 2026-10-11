@@ -213,7 +213,7 @@ test('the tile wires every tap to its handler, reloads after each tap and uses t
   for (const handler of ['chargeWaehlen', 'profilWaehlen', 'standardSetzen', 'optionWaehlen']) assert.match(kachel, new RegExp(`${handler}\\(kaffeeSyncApi,`), handler)
   assert.match(kachel, /automatischAktualisieren\(/)
   assert.match(kachel, /finally \{[^}]*void laden\(\)/, 'reload after every tap')
-  assert.match(kachel, /if \(neu\.spiegelGelesen\) setAusgeblendet\(\(alt\) => ausblendenBereinigen\(alt, neu\.zeilen\)\)/)
+  assert.match(kachel, /if \(neu\.spiegelGelesen\) ausblendenBereinigen\(neu\.zeilen\)/)
   assert.match(kachel, /getKaffeeStoreValue/)
   assert.match(kachel, /listBeanBatches/)
   assert.match(kachel, /listBeans/)
@@ -223,4 +223,22 @@ test('the skin never writes workflow or profiles for the tile and never touches 
   for (const quelle of [kachel, aktionen]) {
     assert.doesNotMatch(quelle, /setWorkflow|createProfile|updateProfile|fetch\(|grinderSetting/)
   }
+})
+
+test('S-2: absent default and null/missing returned title mean coffee has no profile; alternatives retain missing-tablet hint', async () => {
+  for (const daten of [{ profil_titel: null }, {}, undefined]) {
+    const antwort: SyncErgebnis = { ok: false, status: 404, fehler: 'profil nicht gefunden', daten }
+    const api = fakeApi(antwort).api
+    assert.deepEqual((await chargeWaehlen(api, zeile({ default: null }))).meldung,
+      { ton: 'hinweis', key: 'kaffeeKachel.meldung.kaffeeOhneProfil' })
+    assert.equal((await profilWaehlen(api, zeile({ default: null }), 'LRv3')).meldung.key, 'kaffeeKachel.meldung.profilNichtGefunden')
+    assert.equal((await chargeWaehlen(api, zeile())).meldung.key, 'kaffeeKachel.meldung.profilNichtGefunden')
+  }
+  const named = fakeApi({ ok: false, status: 404, fehler: 'profil nicht gefunden', daten: { profil_titel: 'Gone' } }).api
+  assert.equal((await chargeWaehlen(named, zeile({ default: null }))).meldung.key, 'kaffeeKachel.meldung.profilNichtGefunden')
+})
+
+test('S-2: persistent no-default text uses spec wording in de and en', () => {
+  assert.equal(de['kaffeeKachel.noDefault'], 'kein Profil – Alternative wählen')
+  assert.equal(en['kaffeeKachel.noDefault'], 'no profile – choose an alternative')
 })
