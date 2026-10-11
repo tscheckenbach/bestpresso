@@ -53,6 +53,10 @@ async function sendJson<T>(path: string, method: 'POST' | 'PUT', body: unknown):
 export const createBean = (payload: Partial<Bean>) => sendJson<Bean>('/beans', 'POST', payload)
 export const createBeanBatch = (beanId: string, payload: Partial<BeanBatch>) => sendJson<BeanBatch>(`/beans/${encodeURIComponent(beanId)}/batches`, 'POST', payload)
 export const updateBeanBatch = (batchId: string, payload: Partial<BeanBatch>) => sendJson<BeanBatch>(`/bean-batches/${encodeURIComponent(batchId)}`, 'PUT', payload)
+/** `GET /beans` (rest_v1.yml): active beans; archived ones only with `includeArchived`, which the tile does not want. */
+export const listBeans = () => getJson<Bean[]>('/beans')
+/** `GET /bean-batches` (rest_v1.yml): batches across all beans, archived ones excluded by default. */
+export const listBeanBatches = () => getJson<BeanBatch[]>('/bean-batches')
 /** Read-only lookup used to resolve a shot's batch to the stable bean identity. */
 export const getBeanBatchById = (batchId: string, signal?: AbortSignal) => getJson<BeanBatch>(`/bean-batches/${encodeURIComponent(batchId)}`, signal)
 

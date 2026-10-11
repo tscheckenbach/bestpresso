@@ -5030,5 +5030,137 @@
   "adviceRating.error": {
     "source": "Rating not saved ({detail}). Please try again.",
     "translation": "Bewertung nicht gespeichert ({detail}). Bitte erneut versuchen."
+  },
+  "kaffeeKachel.title": {
+    "source": "Coffee",
+    "translation": "Kaffee"
+  },
+  "kaffeeKachel.open": {
+    "source": "Show opened coffees",
+    "translation": "Geöffnete Kaffees anzeigen"
+  },
+  "kaffeeKachel.close": {
+    "source": "Close coffee panel",
+    "translation": "Kaffee-Bereich schließen"
+  },
+  "kaffeeKachel.loading": {
+    "source": "Loading …",
+    "translation": "Lädt …"
+  },
+  "kaffeeKachel.empty": {
+    "source": "No opened coffee. Batches appear here once they have an open date and are not frozen.",
+    "translation": "Kein geöffneter Kaffee. Chargen erscheinen hier, sobald sie ein Öffnungsdatum haben und nicht eingefroren sind."
+  },
+  "kaffeeKachel.loadError": {
+    "source": "Coffees not loaded ({detail}).",
+    "translation": "Kaffees nicht geladen ({detail})."
+  },
+  "kaffeeKachel.openedOn": {
+    "source": "opened {date}",
+    "translation": "geöffnet am {date}"
+  },
+  "kaffeeKachel.noDefault": {
+    "source": "No default profile",
+    "translation": "Kein Standardprofil"
+  },
+  "kaffeeKachel.grams": {
+    "source": "{value} g",
+    "translation": "{value} g"
+  },
+  "kaffeeKachel.doseYield": {
+    "source": "{dose} → {yield}",
+    "translation": "{dose} → {yield}"
+  },
+  "kaffeeKachel.select": {
+    "source": "Set {coffee}",
+    "translation": "{coffee} einstellen"
+  },
+  "kaffeeKachel.profile": {
+    "source": "Profile",
+    "translation": "Profil"
+  },
+  "kaffeeKachel.defaultTag": {
+    "source": "Default",
+    "translation": "Standard"
+  },
+  "kaffeeKachel.alsStandard": {
+    "source": "★ as default",
+    "translation": "★ als Standard"
+  },
+  "kaffeeKachel.alsStandardAria": {
+    "source": "Make {title} the default",
+    "translation": "{title} als Standard setzen"
+  },
+  "kaffeeKachel.options": {
+    "source": "Suggestions",
+    "translation": "Vorschläge"
+  },
+  "kaffeeKachel.option.confidence": {
+    "source": "{percent}% confident",
+    "translation": "{percent} % sicher"
+  },
+  "kaffeeKachel.option.time": {
+    "source": "≈ {seconds} s",
+    "translation": "≈ {seconds} s"
+  },
+  "kaffeeKachel.option.ey": {
+    "source": "EY {ey}%",
+    "translation": "EY {ey} %"
+  },
+  "kaffeeKachel.banner.pausiert": {
+    "source": "Claude paused",
+    "translation": "Claude pausiert"
+  },
+  "kaffeeKachel.banner.warnung": {
+    "source": "Claude credit low",
+    "translation": "Claude-Guthaben niedrig"
+  },
+  "kaffeeKachel.meldung.gewaehlt": {
+    "source": "{title} is set",
+    "translation": "{title} ist eingestellt"
+  },
+  "kaffeeKachel.meldung.vorgemerkt": {
+    "source": "Queued – it is sent as soon as the service is reachable",
+    "translation": "Vorgemerkt – wird übertragen, sobald der Dienst erreichbar ist"
+  },
+  "kaffeeKachel.meldung.profilNichtGefunden": {
+    "source": "Profile not on the tablet",
+    "translation": "Profil nicht auf dem Tablet"
+  },
+  "kaffeeKachel.meldung.kaffeeOhneProfil": {
+    "source": "No profile stored for this coffee",
+    "translation": "Kein Profil für diesen Kaffee hinterlegt"
+  },
+  "kaffeeKachel.meldung.standardGesetzt": {
+    "source": "{title} is now the default",
+    "translation": "{title} ist jetzt Standard"
+  },
+  "kaffeeKachel.meldung.optionAngewandt": {
+    "source": "Applied: {title}",
+    "translation": "Angewandt: {title}"
+  },
+  "kaffeeKachel.meldung.optionVeraltet": {
+    "source": "Profile has changed, suggest again",
+    "translation": "Profil hat sich geändert, neu vorschlagen"
+  },
+  "kaffeeKachel.meldung.optionBereitsAngewandt": {
+    "source": "This suggestion was already applied",
+    "translation": "Dieser Vorschlag wurde bereits angewandt"
+  },
+  "kaffeeKachel.meldung.optionUnbekannt": {
+    "source": "This suggestion is no longer available",
+    "translation": "Dieser Vorschlag ist nicht mehr verfügbar"
+  },
+  "kaffeeKachel.meldung.laeuft": {
+    "source": "A change is already running, please wait a moment",
+    "translation": "Eine Änderung läuft bereits, bitte kurz warten"
+  },
+  "kaffeeKachel.meldung.ausgangVoll": {
+    "source": "Queue is full – nothing was queued, please try again later",
+    "translation": "Warteschlange voll – nichts vorgemerkt, bitte später erneut versuchen"
+  },
+  "kaffeeKachel.meldung.fehler": {
+    "source": "Did not work ({detail})",
+    "translation": "Hat nicht geklappt ({detail})"
   }
 }
