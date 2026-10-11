@@ -5,6 +5,8 @@ import { formatDecimal, t } from '../../i18n/index.ts'
 import type { Bean, BeanBatch } from '../newCoffee/newCoffeeTypes.ts'
 import { kachelZeilen, spiegelNormalisieren, type KachelOption, type KachelOptionen, type KachelProfil, type KachelZeile, type ProfilSpiegel } from './kaffeeKachelData.ts'
 import { SYNC_FEHLER, type KaffeeSyncApi, type SyncErgebnis } from './kaffeeSyncApi.ts'
+import { bereiteChargen } from './bereit.ts'
+import type { BereitZeile } from './bereit.ts'
 
 export type MeldungTon = 'erfolg' | 'hinweis' | 'fehler'
 
@@ -126,6 +128,7 @@ export interface KachelQuellen {
 
 export interface KachelStand {
   zeilen: KachelZeile[]
+  bereit: BereitZeile[]
   claude: ProfilSpiegel['claude']
   /** False when the mirror could not be read; hidden analyses must then not be forgotten. */
   spiegelGelesen: boolean
@@ -147,6 +150,7 @@ export async function kachelLaden(quellen: KachelQuellen, jetzt: Date): Promise<
   const spiegel = spiegelNormalisieren(roh.wert)
   return {
     zeilen: kachelZeilen(batches, beans, spiegel, jetzt),
+    bereit: bereiteChargen(batches, beans, jetzt),
     claude: spiegel?.claude ?? { pausiert: false, warnung: false },
     spiegelGelesen: roh.gelesen,
   }

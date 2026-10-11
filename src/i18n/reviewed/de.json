@@ -5036,8 +5036,8 @@
     "translation": "Kaffee"
   },
   "kaffeeKachel.open": {
-    "source": "Show opened coffees",
-    "translation": "Geöffnete Kaffees anzeigen"
+    "source": "Show coffees",
+    "translation": "Kaffees anzeigen"
   },
   "kaffeeKachel.close": {
     "source": "Close coffee panel",
@@ -5162,5 +5162,69 @@
   "kaffeeKachel.meldung.fehler": {
     "source": "Did not work ({detail})",
     "translation": "Hat nicht geklappt ({detail})"
+  },
+  "kaffeeKachel.bereit.title": {
+    "source": "ready",
+    "translation": "bereit"
+  },
+  "kaffeeKachel.bereit.leer": {
+    "source": "No unopened batch ready.",
+    "translation": "Keine ungeöffnete Charge bereit."
+  },
+  "kaffeeKachel.bereit.oeffnen": {
+    "source": "Open",
+    "translation": "Öffnen"
+  },
+  "kaffeeKachel.bereit.oeffnenAria": {
+    "source": "Open {coffee}",
+    "translation": "{coffee} öffnen"
+  },
+  "kaffeeKachel.bereit.roestung": {
+    "source": "roasted {date}",
+    "translation": "geröstet am {date}"
+  },
+  "kaffeeKachel.bereit.roestungUnbekannt": {
+    "source": "Roast date unknown",
+    "translation": "Röstdatum unbekannt"
+  },
+  "kaffeeKachel.bereit.tage": {
+    "source": "{days} days since roasting",
+    "translation": "{days} Tage seit Röstung"
+  },
+  "kaffeeKachel.bereit.berechnet": {
+    "source": "Profile is being calculated …",
+    "translation": "Profil wird berechnet …"
+  },
+  "kaffeeKachel.bereit.keinProfil": {
+    "source": "no profile – choose an alternative",
+    "translation": "kein Profil – Alternative wählen"
+  },
+  "kaffeeKachel.bereit.fertig": {
+    "source": "Batch opened, profile ready",
+    "translation": "Charge geöffnet, Profil bereit"
+  },
+  "kaffeeKachel.bereit.chargeUnbekannt": {
+    "source": "This batch was not found. Please reload coffees.",
+    "translation": "Diese Charge wurde nicht gefunden. Bitte Kaffees neu laden."
+  },
+  "kaffeeKachel.bereit.schonGeoeffnet": {
+    "source": "This batch is already open.",
+    "translation": "Diese Charge ist bereits geöffnet."
+  },
+  "kaffeeKachel.bereit.dienstNichtErreichbar": {
+    "source": "The coffee service is unavailable. Please try again later.",
+    "translation": "Der Kaffeedienst ist nicht erreichbar. Bitte später erneut versuchen."
+  },
+  "kaffeeKachel.bereit.netz": {
+    "source": "No connection while opening. Please check your connection.",
+    "translation": "Keine Verbindung beim Öffnen. Bitte Verbindung prüfen."
+  },
+  "kaffeeKachel.bereit.fehler": {
+    "source": "Opening could not be confirmed. Please try again later.",
+    "translation": "Öffnen konnte nicht bestätigt werden. Bitte später erneut versuchen."
+  },
+  "kaffeeKachel.bereit.zeitAbgelaufen": {
+    "source": "No profile confirmed after three minutes. Please reload coffees and choose a profile.",
+    "translation": "Nach drei Minuten ist kein Profil bestätigt. Bitte Kaffees neu laden und ein Profil wählen."
   }
 }

@@ -18,6 +18,9 @@ export const SYNC_FEHLER = {
   optionBereitsAngewandt: 'option bereits angewandt',
   laeuft: 'laeuft',
   ausgangVoll: 'ausgang voll',
+  chargeUnbekannt: 'charge unbekannt',
+  schonGeoeffnet: 'schon geoeffnet',
+  dienstNichtErreichbar: 'dienst nicht erreichbar',
   /** Skin-side: the request never got an answer (offline, timeout, tablet service down). */
   netz: 'netzfehler',
 } as const
@@ -110,5 +113,11 @@ export const profilGespeichert = (body: ProfilGespeichertBody) => senden('profil
 
 export const neueSorte = (body: NeueSorteBody) => senden('neue-sorte', { ...body })
 
-export const kaffeeSyncApi = { kachelWaehlen, alsStandard, optionAnwenden, profilGespeichert, neueSorte }
+export const chargeOeffnen = (decaidBatchId: string, datum?: string) =>
+  senden('charge-oeffnen', datum === undefined ? { decaid_batch_id: decaidBatchId } : { decaid_batch_id: decaidBatchId, datum })
+
+/** R-S9: POST with the charge id returned by charge-oeffnen, not the Decaid batch id. */
+export const oeffnenStatus = (chargeId: number | string) => senden('oeffnen-status', { charge_id: chargeId })
+
+export const kaffeeSyncApi = { kachelWaehlen, alsStandard, optionAnwenden, profilGespeichert, neueSorte, chargeOeffnen, oeffnenStatus }
 export type KaffeeSyncApi = typeof kaffeeSyncApi

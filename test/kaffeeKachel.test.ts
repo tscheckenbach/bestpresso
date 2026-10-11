@@ -36,6 +36,8 @@ const fakeApi = (antwort: SyncErgebnis) => {
     optionAnwenden: async (...args) => { aufrufe.push(['option-anwenden', ...args]); return antwort },
     profilGespeichert: async (...args) => { aufrufe.push(['profil-gespeichert', ...args]); return antwort },
     neueSorte: async (...args) => { aufrufe.push(['neue-sorte', ...args]); return antwort },
+    chargeOeffnen: async (...args) => { aufrufe.push(['charge-oeffnen', ...args]); return antwort },
+    oeffnenStatus: async (...args) => { aufrufe.push(['oeffnen-status', ...args]); return antwort },
   }
   return { api, aufrufe }
 }

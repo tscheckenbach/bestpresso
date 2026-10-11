@@ -8,6 +8,7 @@ import {
   optionWaehlen, profilWaehlen, sichtbareOptionen, standardSetzen, type AktionsErgebnis, type KachelQuellen, type KachelStand, type Meldung,
 } from './kaffeeKachelActions.ts'
 import { kaffeeSyncApi } from './kaffeeSyncApi.ts'
+import { BereitListe } from './BereitListe.tsx'
 import './kaffeeKachel.css'
 
 const QUELLEN: KachelQuellen = { listBeanBatches, listBeans, leseSpiegel: (key) => getKaffeeStoreValue<unknown>(key) }
@@ -142,7 +143,7 @@ export function KaffeeKachel() {
       aria-expanded={offen} aria-controls="kaffee-kachel-panel" aria-label={offen ? t('kaffeeKachel.close') : t('kaffeeKachel.open')}
       onClick={() => setOffen(!offen)}>
       <span>{t('kaffeeKachel.title')}</span>
-      {zeilen.length > 0 && <span className="kaffee-kachel__anzahl">{zeilen.length}</span>}
+      {stand && zeilen.length + stand.bereit.length > 0 && <span className="kaffee-kachel__anzahl">{zeilen.length + stand.bereit.length}</span>}
     </button>
     {offen && <section id="kaffee-kachel-panel" className="kaffee-kachel__panel" aria-label={t('kaffeeKachel.title')}>
       <header className="kaffee-kachel__kopf">
@@ -155,6 +156,7 @@ export function KaffeeKachel() {
       {!stand && !ladefehler && <p className="kaffee-kachel__leer">{t('kaffeeKachel.loading')}</p>}
       {stand && zeilen.length === 0 && <p className="kaffee-kachel__leer">{t('kaffeeKachel.empty')}</p>}
       {zeilen.length > 0 && <ul className="kaffee-kachel__liste">{zeilen.map(zeileAnzeigen)}</ul>}
+      {stand && <BereitListe zeilen={stand.bereit} onEnde={laden} />}
     </section>}
   </div>
 }
