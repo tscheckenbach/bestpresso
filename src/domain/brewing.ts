@@ -15,6 +15,18 @@ export const WATER_TANK_WARNING_LEVEL_ML = 426
 
 export interface WaterWarningThresholds { warningLevelMl: number; criticalLevelMl: number }
 
+/**
+ * Whole-percent reading for the reservoir meter's CSS height. Decaid pushes the water level
+ * several times a second with jittering fractional digits (72.7849% -> 72.7925%); feeding that
+ * straight into `--reservoir-level` restarts the `.reservoir-meter__level` height transition on
+ * every message. Rounding to a whole percent means near-identical readings produce the exact
+ * same style value, so the transition only fires on a real, visible change.
+ */
+export function reservoirLevelPercent(rawPercent: number): number {
+  if (!Number.isFinite(rawPercent)) return 0
+  return Math.max(0, Math.min(100, Math.round(rawPercent)))
+}
+
 export function waterTankLevelState(volumeMl: number, machineNeedsWater = false, thresholds: WaterWarningThresholds = { warningLevelMl: WATER_TANK_WARNING_LEVEL_ML, criticalLevelMl: WATER_TANK_LOW_LEVEL_ML }) {
   if (machineNeedsWater || volumeMl <= thresholds.criticalLevelMl) return 'needsWater'
   if (volumeMl <= thresholds.warningLevelMl) return 'warning'
@@ -100,6 +112,8 @@ export interface PreviousShot {
   totalYield: string
   totalTime: string
   targetYield?: number
+  tdsPercent?: number
+  eyPercent?: number
   points?: LiveShotPoint[]
 }
 
@@ -136,13 +150,23 @@ export interface LiveBrewState {
   telemetryStartedAt?: number
   stageEvidence?: StageAdvanceEvidence[]
   stopReason?: string
+  /** Decaid id of this pull once it is confirmed persisted (matched to this session, never an older shot). */
+  shotId?: string
+  /** True from a successful espresso end until the persisted shot is found (or the lookup gives up). */
+  shotIdPending?: boolean
   active: boolean
   visible: boolean
+  /** A completed espresso result that only the allowed user actions may replace. */
+  heldByUser: boolean
   startedAt?: number
   kind?: 'espresso' | 'cleaning'
   profileName?: string
   targetYield?: number
+  tdsPercent?: number
+  eyPercent?: number
   scaleWeight?: number
+  /** Whether this completed pull still had a scale when its result was captured. */
+  scaleConnectedAtCompletion?: boolean
   elapsedMs: number
   points: LiveShotPoint[]
 }

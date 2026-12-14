@@ -3,7 +3,7 @@ import type { CSSProperties } from 'react'
 import reservoirIcon from '../../assets/figma/reservoir.svg'
 import scaleIcon from '../../assets/figma/scale.svg'
 import { Metric } from '../../components/Metric/Metric'
-import { scaleWeightCanTare, WATER_TANK_CAPACITY_ML } from '../../domain/brewing'
+import { reservoirLevelPercent, scaleWeightCanTare, WATER_TANK_CAPACITY_ML } from '../../domain/brewing'
 import { formatTemperatureValue, temperatureBoundToDisplay, temperatureFromDisplay, temperatureStepToDisplay, temperatureUnitLabel, type TemperatureUnit } from '../../domain/temperature'
 import { useBestpressoPreferences } from '../settings/bestpressoPreferences'
 import type { EditableMachineSetting, MachineUtility, ScaleConnection, UtilityMetricId } from '../../domain/brewing'
@@ -75,7 +75,9 @@ function MachineUtilityCardComponent({ utility, compact = false, scale, onExpand
     const volume = Number(metric?.value.replaceAll(',', ''))
     const safeVolume = Number.isFinite(volume) ? Math.max(0, Math.min(WATER_TANK_CAPACITY_ML, volume)) : 0
     const fallbackLevel = safeVolume / WATER_TANK_CAPACITY_ML * 100
-    const level = Math.max(0, Math.min(100, utility.levelPercent ?? fallbackLevel))
+    // Quantized so Decaid's several-times-a-second jitter in the fractional digits doesn't
+    // restart the CSS height transition on every message (see reservoirLevelPercent).
+    const level = reservoirLevelPercent(utility.levelPercent ?? fallbackLevel)
     const needsWater = Boolean(utility.alert)
     const warnsWater = !needsWater && Boolean(utility.warning)
     const valueLabel = Number.isFinite(volume) ? `${formatNumber(volume)} ${metric.unit ?? 'ml'}` : t('shell.tank.unknownLevel')

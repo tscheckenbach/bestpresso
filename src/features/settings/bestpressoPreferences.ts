@@ -1,7 +1,10 @@
 import { useEffect, useState } from 'react'
+import { DEFAULT_GRINDER_OFFSET, normalizeGrinderOffset } from '../../domain/grinder.ts'
 import type { TemperatureUnit } from '../../domain/temperature'
 import { isLanguage, resolveLanguage, setActiveLanguage, type LanguagePreference } from '../../i18n/index.ts'
+import type { ChartMode } from '../brew/brewingControlChart.ts'
 import type { ClockFormat } from '../sleep/deviceTime'
+import { DEFAULT_SCREENSAVER_BRIGHTNESS, LEGACY_SCREENSAVER_BRIGHTNESS } from './displayBrightnessDefaults.ts'
 
 export type ChartLineWeight = 'fine' | 'standard' | 'bold'
 
@@ -17,6 +20,9 @@ export interface BestpressoPreferences {
   screensaverBrightness: number
   screensaverScreenOffDelaySeconds: number
   language: LanguagePreference
+  brewingChartMode: ChartMode
+  /** EG-1: Weber value from burr lock = ring value + this offset. */
+  grinderOffset: number
 }
 
 export const BESTPRESSO_PREFERENCES_KEY = 'bestpresso.preferences.v1'
@@ -25,15 +31,18 @@ const preferenceEvent = 'bestpresso:preferences-changed'
 export const DEFAULT_BESTPRESSO_PREFERENCES: BestpressoPreferences = {
   theme: 'dark',
   completionSoundEnabled: true,
-  animationsEnabled: true,
+  // Tablet fork: the WebView 91 device runs without the home animations (measured in de.7-de.13).
+  animationsEnabled: false,
   waterWarningLevelMl: 426,
   waterCriticalLevelMl: 300,
   chartLineWeight: 'fine',
   temperatureUnit: 'C',
   clockFormat: 'device',
-  screensaverBrightness: 7,
+  screensaverBrightness: DEFAULT_SCREENSAVER_BRIGHTNESS,
   screensaverScreenOffDelaySeconds: 0,
   language: 'auto',
+  brewingChartMode: 'simple',
+  grinderOffset: DEFAULT_GRINDER_OFFSET,
 }
 
 const finiteRange = (value: unknown, fallback: number) => {
@@ -53,7 +62,7 @@ export function normalizeBestpressoPreferences(value: unknown): BestpressoPrefer
     // Light is opt-in: neither device appearance nor old/missing settings enable it.
     theme: candidate.theme === 'light' ? 'light' : 'dark',
     completionSoundEnabled: candidate.completionSoundEnabled !== false,
-    animationsEnabled: candidate.animationsEnabled !== false,
+    animationsEnabled: candidate.animationsEnabled === true,
     screensaverBrightness: typeof candidate.screensaverBrightness === 'number' && Number.isFinite(candidate.screensaverBrightness)
       ? Math.round(Math.max(0, Math.min(100, candidate.screensaverBrightness)))
       : DEFAULT_BESTPRESSO_PREFERENCES.screensaverBrightness,
@@ -66,6 +75,8 @@ export function normalizeBestpressoPreferences(value: unknown): BestpressoPrefer
     temperatureUnit,
     clockFormat: candidate.clockFormat === '12h' || candidate.clockFormat === '24h' ? candidate.clockFormat : 'device',
     language: isLanguage(candidate.language) ? candidate.language : 'auto',
+    brewingChartMode: candidate.brewingChartMode === 'pro' ? 'pro' : 'simple',
+    grinderOffset: normalizeGrinderOffset(candidate.grinderOffset),
   }
 }
 
@@ -76,6 +87,24 @@ export function readBestpressoPreferences() {
     return normalizeBestpressoPreferences(stored ? JSON.parse(stored) : undefined)
   } catch {
     return DEFAULT_BESTPRESSO_PREFERENCES
+  }
+}
+
+const BRIGHTNESS_MIGRATION_KEY = 'bestpresso.brightness-migration.v1'
+
+/** Runs once per origin: a stored screensaver brightness of 7 % is the old default, not a choice. */
+export function migrateLegacyScreensaverBrightness(source?: Pick<Storage, 'getItem' | 'setItem'>) {
+  try {
+    const storage = source ?? window.localStorage
+    if (storage.getItem(BRIGHTNESS_MIGRATION_KEY) !== null) return
+    const stored = storage.getItem(BESTPRESSO_PREFERENCES_KEY)
+    const parsed = stored ? JSON.parse(stored) : null
+    if (parsed && typeof parsed === 'object' && parsed.screensaverBrightness === LEGACY_SCREENSAVER_BRIGHTNESS) {
+      storage.setItem(BESTPRESSO_PREFERENCES_KEY, JSON.stringify({ ...parsed, screensaverBrightness: DEFAULT_SCREENSAVER_BRIGHTNESS }))
+    }
+    storage.setItem(BRIGHTNESS_MIGRATION_KEY, '1')
+  } catch {
+    // Storage unavailable or unreadable: keep the stored value, retry on the next start.
   }
 }
 

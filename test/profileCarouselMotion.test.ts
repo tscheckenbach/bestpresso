@@ -5,6 +5,8 @@ import * as motion from '../src/features/brew/profileCarouselMotion.ts'
 const { profileCardMotion, profileCardPosition, projectedProfileSteps, wrappedProfileOffset } = motion
 
 const styles = readFileSync(new URL('../src/styles/index.css', import.meta.url), 'utf8')
+const lightStyles = readFileSync(new URL('../src/styles/lightMode.css', import.meta.url), 'utf8')
+const homeAnimations = readFileSync(new URL('../src/styles/homeAnimations.css', import.meta.url), 'utf8')
 
 test('a long swipe can traverse several profiles', () => {
   assert.equal(projectedProfileSteps(-290, 0, 120, 6), 2)
@@ -44,10 +46,12 @@ test('profile cards omit backdrop blur and reserve glass highlights for the acti
   assert.match(styles, /\.profile-card--far-left,\.profile-card--far-right \{ border-color:rgba\(255,255,255,\.045\); background:rgba\(29,35,33,\.64\); box-shadow:none; \}/)
   assert.match(styles, /\.profile-card--active::before \{ inset:-52%; background:radial-gradient\(circle at 22% 78%[^}]*radial-gradient\(circle at 78% 22%/)
   assert.match(styles, /\.profile-card--active::after \{[^}]*linear-gradient\(145deg,rgba\(255,255,255,\.105\)/)
-  assert.match(styles, /animation:profile-card-gradient-orbit 30s linear infinite/)
-  assert.match(styles, /\.profile-card--active \{[^}]*conic-gradient\(from var\(--profile-border-angle\)[^}]*animation:profile-card-border-orbit 7s cubic-bezier\(\.87,0,\.13,1\) infinite/)
-  assert.match(styles, /@keyframes profile-card-border-orbit \{ 0% \{ --profile-border-angle:0deg; \} 28\.571%,100% \{ --profile-border-angle:360deg; \} \}/)
-  assert.match(styles, /@media\(prefers-reduced-motion:reduce\)\{\.profile-card--active\{animation:none\}/)
+  assert.match(styles, /conic-gradient\(from var\(--profile-border-angle\)/)
+  // Tablet fork: the orbit animations live in the stylesheet again (upstream animation switch),
+  // and the skin ships with them off, which removes the orbit surface instead of only its clock.
+  assert.match(homeAnimations, /\[data-animations="off"\][\s\S]*\.profile-card--active::before[\s\S]*?content:none/)
+  assert.match(homeAnimations, /\[data-animations="off"\] \.profile-card--active \{\s*animation:none/)
+  assert.match(lightStyles, /conic-gradient\(from var\(--profile-border-angle\)/)
 })
 
 function frameHarness() {

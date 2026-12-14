@@ -170,7 +170,7 @@ export const settings = {
   "settings.power.brightnessHintDefault": "100 devuelve el control al sistema operativo",
   "settings.power.limitBrightness": "Limitar brillo con batería baja",
   "settings.power.screensaverBrightness": "Brillo del salvapantallas",
-  "settings.power.screensaverBrightnessHint": "Se usa mientras la máquina reposa. Predeterminado: 7%.",
+  "settings.power.screensaverBrightnessHint": "Se usa mientras la máquina reposa. Predeterminado: 60%.",
   "settings.power.screenOffAfter": "Apagar pantalla tras",
   "settings.power.screenOffAfterHint": "Segundos de reposo antes de que la pantalla se ponga en negro. 0 mantiene el salvapantallas encendido.",
   "settings.power.battery.eyebrow": "Batería",

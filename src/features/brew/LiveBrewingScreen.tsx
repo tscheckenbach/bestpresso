@@ -9,6 +9,9 @@ import { toggleDimmedChartSeries } from './chartSeries'
 import { stageFocusedChartView } from './chartFocus'
 import { LiveBrewStages } from './LiveBrewStages'
 import { LiveShotChart } from './LiveShotChart'
+import { LiveTdsAction } from './LiveTdsAction'
+import { LiveHoldBanner, type LiveHoldNotice } from './LiveHoldBanner.tsx'
+import { AdviceRatingPrompt } from '../adviceRating/AdviceRatingPrompt.tsx'
 
 interface LiveBrewingScreenProps {
   model: BrewingScreenModel
@@ -16,6 +19,8 @@ interface LiveBrewingScreenProps {
   stopPending: boolean
   skipPending: boolean
   actionError: string | null
+  connectionInterrupted: boolean
+  scaleConnectionLost: boolean
   onStop: () => void
   onSkipStage: () => Promise<boolean>
   onDismiss: () => void
@@ -26,7 +31,7 @@ const timedLabel = (milliseconds: number) => {
   return `${String(Math.floor(seconds / 60)).padStart(2, '0')}:${String(seconds % 60).padStart(2, '0')}`
 }
 
-export function LiveBrewingScreen({ model, liveBrew, stopPending, skipPending, actionError, onStop, onSkipStage, onDismiss }: LiveBrewingScreenProps) {
+export function LiveBrewingScreen({ model, liveBrew, stopPending, skipPending, actionError, connectionInterrupted, scaleConnectionLost, onStop, onSkipStage, onDismiss }: LiveBrewingScreenProps) {
   const reasons = useMemo(() => analyseStageMoveOn(liveBrew.points, liveBrew.profileSteps, {
     active: liveBrew.active, evidence: liveBrew.stageEvidence, telemetryStartedAt: liveBrew.telemetryStartedAt, stopReason: liveBrew.stopReason,
   }), [liveBrew.points, liveBrew.profileSteps, liveBrew.active, liveBrew.stageEvidence, liveBrew.telemetryStartedAt, liveBrew.stopReason])
@@ -37,6 +42,9 @@ export function LiveBrewingScreen({ model, liveBrew, stopPending, skipPending, a
 
   const profileName = liveBrew.profileName ? displayedShotName({ profileName: liveBrew.profileName, profileNameFallback: liveBrew.profileNameFallback }) : profile?.name ?? t('brew.liveScreen.espressoFallbackName')
   const isCleaning = liveBrew.kind === 'cleaning'
+  // Only a finished, persisted espresso pull gets "TDS messen": the demo pull never has a Decaid shot id,
+  // and a short/aborted pull never enters the persisted-shot lookup (shotIdPending stays unset).
+  const showTds = !liveBrew.active && !isCleaning && (Boolean(liveBrew.shotId) || liveBrew.shotIdPending === true)
   const profileTargetYield = Number(profile?.targetYield)
   const targetYield = liveBrew.targetYield ?? (Number.isFinite(profileTargetYield) ? profileTargetYield : undefined)
   const weight = liveShotYield(liveBrew.scaleWeight, liveBrew.points)
@@ -49,8 +57,15 @@ export function LiveBrewingScreen({ model, liveBrew, stopPending, skipPending, a
     : liveBrew.points.at(-1)?.elapsedMs ?? liveBrew.elapsedMs
   const selectedStage = !liveBrew.active && stageSelection && stageSelection.shotStartedAt === liveBrew.startedAt ? stageSelection.stage : null
   const chartView = stageFocusedChartView(displayPoints, chartElapsedMs, liveBrew.active ? null : selectedStage)
+  const tank = model.utilities.find((utility) => utility.id === 'tank')
+  const holdNotices: LiveHoldNotice[] = liveBrew.heldByUser ? [
+    ...(model.readiness === 'thirsty' || tank?.warning || tank?.alert ? ['water' as const] : []),
+    ...(connectionInterrupted ? ['connection' as const] : []),
+    ...(scaleConnectionLost ? ['scale' as const] : []),
+    ...(model.readiness === 'sleeping' ? ['sleeping' as const] : []),
+  ] : []
 
-  return <main className="live-brew-screen">
+  return <main className={`live-brew-screen${liveBrew.heldByUser ? ' live-brew-screen--held' : ''}${holdNotices.length ? ' live-brew-screen--hold-notices' : ''}`}>
     {actionError && <div className="system-messages"><div className="system-message system-message--error" role="alert">{actionError}</div></div>}
     <header className="live-pull-header">
       <h1>{profileName}</h1>
@@ -67,10 +82,17 @@ export function LiveBrewingScreen({ model, liveBrew, stopPending, skipPending, a
         <div className="live-pull-header__actions">
           {liveBrew.active
             ? <button className="live-pull-action live-pull-action--stop" type="button" disabled={stopPending} onClick={onStop}>{stopPending ? t('brew.liveScreen.stopping') : t('brew.liveScreen.stop')}</button>
-            : <button className="live-pull-action live-pull-action--close" type="button" onClick={onDismiss} aria-label={t('brew.liveScreen.closeAriaLabel')}>{t('brew.liveScreen.close')}</button>}
+            : <>
+              {showTds && (liveBrew.shotId
+                ? <LiveTdsAction key={liveBrew.shotId} shotId={liveBrew.shotId} fallbackYield={weight} initialResult={liveBrew.tdsPercent === undefined ? undefined : { tds: liveBrew.tdsPercent, ey: liveBrew.eyPercent }} />
+                : <button className="live-pull-action live-pull-action--tds" type="button" disabled aria-label={t('brew.liveTds.ariaLabel')}>{t('brew.liveTds.waitingForShot')}</button>)}
+              <button className="live-pull-action live-pull-action--close" type="button" onClick={onDismiss} aria-label={t('brew.liveScreen.closeAriaLabel')}>{t('brew.liveScreen.close')}</button>
+            </>}
         </div>
       </div>
     </header>
+    <LiveHoldBanner notices={holdNotices} />
+    {showTds && liveBrew.shotId && <AdviceRatingPrompt key={liveBrew.shotId} shotId={liveBrew.shotId} />}
     <section className="live-pull-chart-panel" aria-label={t('brew.liveScreen.runningAriaLabel', { name: profileName })}>
       <LiveShotChart points={chartView.points} contextPoints={chartView.contextPoints} elapsedMs={chartView.elapsedMs} startMs={chartView.startMs} fitDuration={!liveBrew.active} showWeight={!isCleaning} legendFilterEnabled={!liveBrew.active} dimmedSeries={dimmedSeries} onToggleSeries={(series) => setDimmedSeries((current) => toggleDimmedChartSeries(current, series))} />
     </section>

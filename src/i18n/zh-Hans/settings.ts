@@ -173,7 +173,7 @@ export const settings = {
   "settings.power.brightnessHintDefault": "设为 100 时交由操作系统控制",
   "settings.power.limitBrightness": "低电量时限制亮度",
   "settings.power.screensaverBrightness": "屏保亮度",
-  "settings.power.screensaverBrightnessHint": "机器休眠时使用，默认为 7%。",
+  "settings.power.screensaverBrightnessHint": "机器休眠时使用，默认为 60%。",
   "settings.power.screenOffAfter": "屏幕关闭等待",
   "settings.power.screenOffAfterHint": "机器休眠多少秒后屏幕变黑。0 表示保持屏保常亮。",
   "settings.power.battery.eyebrow": "电池",

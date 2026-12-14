@@ -156,6 +156,7 @@
 .pl-app .pl-metadata dl>div:last-child { border: 0; padding-bottom: 0; }
 .pl-app .pl-metadata dt { font-size: 14px; color: var(--ins-muted); }
 .pl-app .pl-metadata dd { margin: 0; font-size: 14px; text-align: right; }
+.pl-app .pl-grind-subtext { display: block; margin-top: 2px; font-size: 12px; color: var(--ins-muted); }
 .pl-app .pl-metadata p { color: var(--ins-muted); line-height: 1.7; font-size: 14px; }
 .pl-app .pl-preview-caption { display: block; color: var(--ins-faint); font-size: 11px; margin-top: 22px; }
 @media (max-width: 1150px) {

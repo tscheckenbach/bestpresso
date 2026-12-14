@@ -173,7 +173,7 @@ export const settings = {
   "settings.power.brightnessHintDefault": "100 rend le contrôle au système d’exploitation",
   "settings.power.limitBrightness": "Limiter la luminosité si la batterie est faible",
   "settings.power.screensaverBrightness": "Luminosité en veille",
-  "settings.power.screensaverBrightnessHint": "Utilisée pendant la veille. Par défaut : 7%.",
+  "settings.power.screensaverBrightnessHint": "Utilisée pendant la veille. Par défaut : 60%.",
   "settings.power.screenOffAfter": "Extinction de l’écran après",
   "settings.power.screenOffAfterHint": "Secondes de veille avant que l’écran devienne noir. 0 laisse l’écran de veille allumé.",
   "settings.power.battery.eyebrow": "Batterie",

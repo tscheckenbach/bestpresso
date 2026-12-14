@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { createDisplayBrightnessPolicy } from '../src/features/settings/displayBrightnessPolicy.ts'
+import { DEFAULT_NORMAL_BRIGHTNESS, DEFAULT_SCREENSAVER_BRIGHTNESS } from '../src/features/settings/displayBrightnessDefaults.ts'
 
 function fixture(initial = 45, saved: number | null = null) {
   let current = initial
@@ -21,13 +22,13 @@ test('disconnect and duplicate wake do not reset an undimmed display', async () 
   assert.deepEqual(writes, [])
 })
 
-test('screensaver brightness is not capped to the default and wake restores normal brightness', async () => {
+test('screensaver brightness is not capped to the default and wake restores the default normal brightness', async () => {
   const { policy, writes } = fixture(60)
   for (const value of [0, 3, 45, 100]) {
     await policy.dim(value)
     await policy.restore()
   }
-  assert.deepEqual(writes, [0, 60, 3, 60, 45, 60, 100, 60])
+  assert.deepEqual(writes, [0, 100, 3, 100, 45, 100, 100, 100])
 })
 test('wake uses the saved screen setting instead of a temporary Decaid snapshot', async () => {
   for (const snapshot of [7, 20, 100]) {
@@ -57,7 +58,7 @@ test('a saved zero or OS-managed value wins over the snapshot on wake', async ()
 test('rapid sleep/wake is ordered and preserves the requested brightness despite battery cap', async () => {
   const { policy, writes, saved } = fixture()
   await Promise.all([policy.dim(5), policy.restore(), policy.restore()])
-  assert.deepEqual(writes, [5, 45])
+  assert.deepEqual(writes, [5, 100])
   assert.equal(saved(), null)
 })
 test('explicit choices persist and are restored after sleep, including zero', async () => {
@@ -98,12 +99,52 @@ test('failed brightness writes are not persisted and do not poison the queue', a
   await policy.choose(35)
   assert.equal(saved, 35)
 })
+
+test('defaults are 100 % normal and 60 % screensaver', () => {
+  assert.equal(DEFAULT_NORMAL_BRIGHTNESS, 100)
+  assert.equal(DEFAULT_SCREENSAVER_BRIGHTNESS, 60)
+})
+test('a leftover 7 % override from an earlier dim is never restored as normal brightness', async () => {
+  for (const leftover of [7, 60]) {
+    const { policy, writes } = fixture(leftover)
+    await policy.dim(DEFAULT_SCREENSAVER_BRIGHTNESS)
+    await policy.restore()
+    assert.deepEqual(writes, [60, 100])
+  }
+})
+test('reload while dimmed: boot heals the screensaver override with the default or the saved choice', async () => {
+  const stuck = fixture(60)
+  await stuck.policy.replay()
+  await stuck.policy.replay()
+  assert.deepEqual(stuck.writes, [100])
+  const legacy = fixture(7)
+  await legacy.policy.replay()
+  assert.deepEqual(legacy.writes, [100])
+  const chosen = fixture(60, 45)
+  await chosen.policy.replay()
+  assert.deepEqual(chosen.writes, [45])
+})
+test('boot leaves matching normal brightness alone and never fights an active sleep override', async () => {
+  const { policy, writes } = fixture(100)
+  await policy.replay()
+  assert.deepEqual(writes, [])
+  await policy.dim(60)
+  await policy.replay()
+  assert.deepEqual(writes, [60])
+})
+test('reload during sleep: replay then dim then wake ends at normal brightness', async () => {
+  const { policy, writes } = fixture(60)
+  await Promise.all([policy.replay(), policy.dim(60)])
+  await policy.restore()
+  assert.deepEqual(writes, [100, 60, 100])
+})
+
 test('deepen darkens an active saver session and restore still returns the pre-sleep level', async () => {
   const { policy, writes } = fixture(60)
   await policy.dim(7)
   await policy.deepen(0)
   await policy.restore()
-  assert.deepEqual(writes, [7, 0, 60])
+  assert.deepEqual(writes, [7, 0, 100])
 })
 
 test('revealing the clock repeatedly preserves normal brightness and late reveals cannot undo wake', async () => {
@@ -115,7 +156,7 @@ test('revealing the clock repeatedly preserves normal brightness and late reveal
   await policy.deepen(7)
   await policy.restore()
   await policy.deepen(7)
-  assert.deepEqual(writes, [7, 0, 7, 0, 7, 60])
+  assert.deepEqual(writes, [7, 0, 7, 0, 7, 100])
 })
 test('deepen without an active dim session writes nothing and cannot fight a wake', async () => {
   const { policy, writes } = fixture(60)
@@ -123,7 +164,7 @@ test('deepen without an active dim session writes nothing and cannot fight a wak
   await policy.dim(7)
   await policy.restore()
   await policy.deepen(0)
-  assert.deepEqual(writes, [7, 60])
+  assert.deepEqual(writes, [7, 100])
 })
 test('deepen keeps the saver level out of the restore value after explicit choices', async () => {
   const { policy, writes, saved } = fixture(45)

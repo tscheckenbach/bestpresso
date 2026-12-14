@@ -3,7 +3,7 @@ import test from 'node:test'
 import { SLEEP_DISPLAY_BRIGHTNESS, sleepMachineWithConfiguredScalePolicy, shouldRunBackgroundScaleScan } from '../src/features/brew/sleepControl.ts'
 
 test('keeps the sleeping display faintly visible', () => {
-  assert.equal(SLEEP_DISPLAY_BRIGHTNESS, 7)
+  assert.equal(SLEEP_DISPLAY_BRIGHTNESS, 60)
 })
 
 function sleepApi() {

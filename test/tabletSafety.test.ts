@@ -4,9 +4,11 @@ import test from 'node:test'
 import { shouldAutoTareAtShotStart } from '../src/features/brew/liveShotState.ts'
 import { createStopObservation, requestMachineStop, type StopObservation } from '../src/features/brew/stopRequest.ts'
 import { createBackgroundScaleSearch, type ScaleSearchState } from '../src/features/brew/backgroundScaleSearch.ts'
+import { receiveSocketMessage } from '../src/api/decaid/socketMessage.ts'
 import { backgroundScaleScanDelayMs, BACKGROUND_SCALE_SCAN_MAX_DELAY_MS, shouldRunBackgroundScaleScan } from '../src/features/brew/sleepControl.ts'
 
 const brewingSource = readFileSync(new URL('../src/features/brew/useBrewingData.ts', import.meta.url), 'utf8')
+const bootSource = brewingSource.slice(brewingSource.indexOf('Promise.all([getWorkflow()'), brewingSource.indexOf('const shotSettings = subscribe'))
 
 test('auto-tare is allowed during preparation, never on a mid-shot reconnect', () => {
   for (const substate of ['preparingForShot', 'PreparingForShot']) assert.equal(shouldAutoTareAtShotStart({ state: { state: 'Espresso', substate } }), true)
@@ -223,9 +225,53 @@ test('hook wires confirmation before session completion, disconnects and scan cl
   assert.doesNotMatch(manual, /backgroundScaleSearch/)
 })
 
-test('existing hot-water and flush settings policy is retained for separate review', () => {
-  assert.match(brewingSource, /const patch = hotWaterWeightStoppingPatch\(current\)/)
-  assert.match(brewingSource, /rinseWorkflowPatchFromMachineSettings\(workflow, machineSettings\)/)
-  assert.match(brewingSource, /hotWaterSettings.reconcile\(/)
-  assert.match(brewingSource, /isHotWater \? hotWaterSettings.save\(update.patch\)/)
+test('M4: connecting a scale does not rewrite Decaid settings', () => {
+  assert.doesNotMatch(brewingSource, /hotWaterWeightStoppingPatch|updateSettings\(|stopHotWaterAtWeight: true/)
+})
+
+test('M4: booting the skin does not copy machine flush settings into the workflow', () => {
+  assert.doesNotMatch(brewingSource, /rinseWorkflowPatchFromMachineSettings|getMachineSettings/)
+  assert.match(bootSource, /const workflow = rememberFlushDuration\(initialWorkflow\)/)
+})
+
+test('M4: hot-water targets are only written on a user edit, never reconciled in the background', () => {
+  assert.doesNotMatch(brewingSource, /hotWaterSettings\.reconcile|reconcileHotWater/)
+  assert.match(brewingSource, /if \(hotWaterSettings\.observe\(frame\)\) setModel\(withHotWaterReadback\)/)
+  assert.match(brewingSource, /isHotWater \? hotWaterSettings\.save\(update\.patch\)/)
+})
+
+test('M7: boot writes are isolated behind the cleaning-only durable restore decision', () => {
+  // Boot = initial load until the machine snapshot subscription starts.
+  assert.notEqual(bootSource.length, 0)
+  assert.match(bootSource, /void bootCleaningRestore\(\{ getWorkflow, updateWorkflow, setMachineProfile,/)
+  assert.doesNotMatch(bootSource, /updateProfile|setSharedSetting/)
+  assert.doesNotMatch(bootSource, /workflowValuesForProfile|profileTargetNeedsWorkflowSync|rememberedProfileId/)
+  assert.match(bootSource, /const activeProfile = activeProfileForWorkflow\(domainProfiles, records, workflow\)/)
+})
+
+test('M7: a profile is only pushed to the workflow by an explicit selection or edit', () => {
+  const pushes = brewingSource.match(/manuelleProfilwahl\(workflowValuesForProfile\(/g) ?? []
+  const selectProfile = brewingSource.slice(brewingSource.indexOf('const selectProfile = '))
+  assert.ok(pushes.length >= 1)
+  assert.match(selectProfile, /workflowValuesForProfile\(/)
+})
+
+test('M6: malformed frames are ignored, but handler errors are logged instead of swallowed', () => {
+  const received: unknown[] = []
+  receiveSocketMessage('{"a":1}', '/machine', (data) => received.push(data))
+  assert.deepEqual(received, [{ a: 1 }])
+  assert.doesNotThrow(() => receiveSocketMessage('not json', '/machine', () => { throw new Error('unreachable') }))
+  const errors: unknown[][] = []
+  const original = console.error
+  console.error = (...args: unknown[]) => { errors.push(args) }
+  try {
+    receiveSocketMessage('{"a":1}', '/machine', () => { throw new Error('handler blew up') })
+  } finally { console.error = original }
+  assert.equal(errors.length, 1)
+})
+
+test('M6: both socket helpers dispatch through the logging message handler', () => {
+  const socketSource = readFileSync(new URL('../src/api/decaid/socket.ts', import.meta.url), 'utf8')
+  assert.equal((socketSource.match(/receiveSocketMessage\(/g) ?? []).length, 2)
+  assert.doesNotMatch(socketSource, /JSON\.parse/)
 })

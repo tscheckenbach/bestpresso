@@ -11,12 +11,14 @@ import type { ChartSeries } from '../brew/chartSeries'
 import { toggleDimmedChartSeries } from '../brew/chartSeries'
 import { stageFocusedChartView } from '../brew/chartFocus'
 import { LiveShotChart } from '../brew/LiveShotChart'
+import { LiveTdsAction } from '../brew/LiveTdsAction.tsx'
 
 interface PreviousShotScreenProps {
   shots: PreviousShot[]
   initialShot: PreviousShot | null
   status: PreviousShotStatus
   onSelectShot: (shotId: string) => Promise<PreviousShot | null>
+  onTdsSaved?: (shotId: string, result: { tds: number; ey?: number }) => void
   onDismiss: () => void
   layout?: 'browser' | 'detail'
 }
@@ -48,7 +50,7 @@ const timerLabel = (shot: PreviousShot) => {
   return `${String(Math.floor(seconds / 60)).padStart(2, '0')}:${String(seconds % 60).padStart(2, '0')}`
 }
 
-export function PreviousShotScreen({ shots, initialShot, status, onSelectShot, onDismiss, layout = 'browser' }: PreviousShotScreenProps) {
+export function PreviousShotScreen({ shots, initialShot, status, onSelectShot, onTdsSaved, onDismiss, layout = 'browser' }: PreviousShotScreenProps) {
   const { preferences } = useBestpressoPreferences()
   const firstShot = initialShot ?? shots[0] ?? null
   const [selectedId, setSelectedId] = useState(firstShot?.id)
@@ -61,7 +63,13 @@ export function PreviousShotScreen({ shots, initialShot, status, onSelectShot, o
   const refreshedShot = initialShot?.id === activeId ? initialShot : shots.find((shot) => shot.id === activeId)
   const selectedActiveShot = selectedShot && selectedShot.id === activeId ? selectedShot : null
   const activeShot: PreviousShot | null = selectedActiveShot
-    ? { ...selectedActiveShot, ...refreshedShot, points: refreshedShot?.points?.length ? refreshedShot.points : selectedActiveShot.points }
+    ? {
+      ...selectedActiveShot,
+      ...refreshedShot,
+      tdsPercent: selectedActiveShot.tdsPercent ?? refreshedShot?.tdsPercent,
+      eyPercent: selectedActiveShot.tdsPercent !== undefined ? selectedActiveShot.eyPercent : refreshedShot?.eyPercent,
+      points: refreshedShot?.points?.length ? refreshedShot.points : selectedActiveShot.points,
+    }
     : refreshedShot ?? null
   const selectedStage = stageSelection && stageSelection.shotId === activeId ? stageSelection.stage : null
   const isCleaning = activeShot?.beverageType?.toLowerCase() === 'cleaning'
@@ -127,6 +135,16 @@ export function PreviousShotScreen({ shots, initialShot, status, onSelectShot, o
             {!isCleaning && <><i aria-hidden="true" /><div><span>{t('insights.common.yield')}</span><strong>{localizeDecimalText(activeShot?.totalYield ?? '—')}{activeShot?.totalYield !== '—' && <small>g</small>}</strong></div></>}
           </div>
           <div className="live-pull-header__actions">
+            {activeShot?.id && !isCleaning && <LiveTdsAction
+              key={activeShot.id}
+              shotId={activeShot.id}
+              fallbackYield={Number(activeShot.totalYield) || undefined}
+              initialResult={activeShot.tdsPercent === undefined ? undefined : { tds: activeShot.tdsPercent, ey: activeShot.eyPercent }}
+              onSaved={(result) => {
+                setSelectedShot((current) => current && current.id === activeShot.id ? { ...current, tdsPercent: result.tds, eyPercent: result.ey } : current)
+                onTdsSaved?.(activeShot.id!, result)
+              }}
+            />}
             <button className="live-pull-action live-pull-action--close" type="button" onClick={onDismiss}>{t('insights.common.close')}</button>
           </div>
         </div>

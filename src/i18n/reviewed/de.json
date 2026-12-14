@@ -3466,8 +3466,8 @@
     "translation": "Helligkeit des Bildschirmschoners"
   },
   "settings.power.screensaverBrightnessHint": {
-    "source": "Used while the machine sleeps. Default: 7%.",
-    "translation": "Wird verwendet, während die Maschine schläft. Standard: 7 %."
+    "source": "Used while the machine sleeps. Default: 60%.",
+    "translation": "Wird verwendet, während die Maschine schläft. Standard: 60 %."
   },
   "settings.power.battery.eyebrow": {
     "source": "Battery",
@@ -4062,5 +4062,1215 @@
   "brew.data.error.stopUnconfirmed": {
     "source": "The machine has not confirmed the stop. Check the machine or tap Stop again.",
     "translation": "Die Maschine hat den Stopp nicht bestätigt. Bitte die Maschine prüfen oder erneut auf Stopp tippen."
+  },
+  "brew.metric.grinderSubtext": {
+    "source": "Weber {weber}",
+    "translation": "Weber {weber}"
+  },
+  "brew.grinder.variant.weber": {
+    "source": "Weber",
+    "translation": "Weber"
+  },
+  "brew.grinder.variant.ring": {
+    "source": "Ring",
+    "translation": "Ring"
+  },
+  "brew.grinder.hint.ring": {
+    "source": "Ring {value}",
+    "translation": "Ring {value}"
+  },
+  "brew.grinder.hint.weber": {
+    "source": "Weber {value}",
+    "translation": "Weber {value}"
+  },
+  "brew.liveHold.ariaLabel": {
+    "source": "Machine status notices",
+    "translation": "Hinweise zum Maschinenzustand"
+  },
+  "brew.liveHold.water": {
+    "source": "Refill water",
+    "translation": "Wasser nachfüllen"
+  },
+  "brew.liveHold.connection": {
+    "source": "Connection to the machine interrupted",
+    "translation": "Verbindung zur Maschine unterbrochen"
+  },
+  "brew.liveHold.scale": {
+    "source": "Connection to the scale interrupted",
+    "translation": "Verbindung zur Waage unterbrochen"
+  },
+  "brew.liveHold.sleeping": {
+    "source": "Machine is sleeping",
+    "translation": "Maschine schläft"
+  },
+  "brew.liveTds.measure": {
+    "source": "Measure TDS",
+    "translation": "TDS messen"
+  },
+  "brew.liveTds.ariaLabel": {
+    "source": "Measure TDS of this pull with the DiFluid R2",
+    "translation": "TDS dieses Bezugs mit dem DiFluid R2 messen"
+  },
+  "brew.liveTds.waitingForShot": {
+    "source": "Saving pull…",
+    "translation": "Wird gespeichert …"
+  },
+  "brew.liveTds.measuring": {
+    "source": "Measuring…",
+    "translation": "Messe …"
+  },
+  "brew.liveTds.saving": {
+    "source": "Saving…",
+    "translation": "Speichere …"
+  },
+  "brew.liveTds.retry": {
+    "source": "Try again",
+    "translation": "Erneut versuchen"
+  },
+  "brew.liveTds.measureAgain": {
+    "source": "Measure again",
+    "translation": "Erneut messen"
+  },
+  "brew.liveTds.measuringStatus": {
+    "source": "Measuring TDS with the R2…",
+    "translation": "Messe TDS mit dem R2 …"
+  },
+  "brew.liveTds.savingStatus": {
+    "source": "TDS {tds} % - saving to this pull…",
+    "translation": "TDS {tds} % – wird am Bezug gespeichert …"
+  },
+  "brew.liveTds.error.sensorNotFound": {
+    "source": "TDS-01 · R2 not found. Switch it on, keep it close to the tablet and try again.",
+    "translation": "TDS-01 · R2 nicht gefunden. Schalte ihn ein, leg ihn nah ans Tablet und versuch es erneut."
+  },
+  "brew.liveTds.error.sensorNoTds": {
+    "source": "TDS-05 · No valid TDS value from the R2 ({detail}). Apply the sample again and measure once more.",
+    "translation": "TDS-05 · Kein gültiger TDS-Wert vom R2 ({detail}). Probe neu auftragen und erneut messen."
+  },
+  "brew.liveTds.error.saveFailed": {
+    "source": "TDS-06 · TDS could not be saved to this pull ({detail}). \"Try again\" saves the same value.",
+    "translation": "TDS-06 · TDS konnte nicht am Bezug gespeichert werden ({detail}). „Erneut versuchen“ speichert denselben Wert."
+  },
+  "brew.liveTds.error.shotMismatch": {
+    "source": "TDS-07 · Decaid returned a different pull. Nothing was saved. Close the window and rate the pull from the history.",
+    "translation": "TDS-07 · Decaid hat einen anderen Bezug geliefert. Nichts gespeichert. Fenster schließen und den Bezug aus der Historie bewerten."
+  },
+  "brew.bcc.title": {
+    "source": "Brewing control chart",
+    "translation": "Brewing Control Chart"
+  },
+  "brew.bcc.resultRegion": {
+    "source": "Saved TDS result and brewing control chart",
+    "translation": "Gespeichertes TDS-Ergebnis und Brewing Control Chart"
+  },
+  "brew.bcc.controlsAriaLabel": {
+    "source": "Brewing control chart and view mode",
+    "translation": "Brewing Control Chart und Ansichtsmodus"
+  },
+  "brew.bcc.ariaLabel": {
+    "source": "Brewing control chart. {summary}",
+    "translation": "Brewing Control Chart. {summary}"
+  },
+  "brew.bcc.emptySummary": {
+    "source": "No plottable shots.",
+    "translation": "Keine darstellbaren Bezüge."
+  },
+  "brew.bcc.pointAriaLabel": {
+    "source": "{kind}: EXT {ext} %, TDS {tds} %{outside}",
+    "translation": "{kind}: EXT {ext} %, TDS {tds} %{outside}"
+  },
+  "brew.bcc.currentReadout": {
+    "source": "Current shot · EXT {ext} % · TDS {tds} %",
+    "translation": "Aktueller Bezug · EXT {ext} % · TDS {tds} %"
+  },
+  "brew.bcc.mode.ariaLabel": {
+    "source": "Chart view",
+    "translation": "Chartansicht"
+  },
+  "brew.bcc.mode.simple": {
+    "source": "Simple",
+    "translation": "Einfach"
+  },
+  "brew.bcc.mode.pro": {
+    "source": "Pro",
+    "translation": "Pro"
+  },
+  "brew.bcc.direction.sour": {
+    "source": "Sour",
+    "translation": "Sauer"
+  },
+  "brew.bcc.direction.bitter": {
+    "source": "Bitter",
+    "translation": "Bitter"
+  },
+  "brew.bcc.direction.strong": {
+    "source": "Strong",
+    "translation": "Stark"
+  },
+  "brew.bcc.direction.weak": {
+    "source": "Weak",
+    "translation": "Schwach"
+  },
+  "brew.bcc.point.current": {
+    "source": "Current shot",
+    "translation": "Aktueller Bezug"
+  },
+  "brew.bcc.point.previous": {
+    "source": "Previous shot",
+    "translation": "Früherer Bezug"
+  },
+  "brew.bcc.value.extraction": {
+    "source": "Extraction",
+    "translation": "Extraktion"
+  },
+  "brew.bcc.value.tds": {
+    "source": "TDS",
+    "translation": "TDS"
+  },
+  "brew.bcc.value.dose": {
+    "source": "Dose",
+    "translation": "Dosis"
+  },
+  "brew.bcc.value.yield": {
+    "source": "Yield",
+    "translation": "Ertrag"
+  },
+  "brew.bcc.value.ratio": {
+    "source": "Ratio",
+    "translation": "Verhältnis"
+  },
+  "brew.bcc.axis.ext": {
+    "source": "EXT",
+    "translation": "EXT"
+  },
+  "brew.bcc.axis.tds": {
+    "source": "TDS",
+    "translation": "TDS"
+  },
+  "brew.bcc.targetWindow": {
+    "source": "Target window",
+    "translation": "Zielfenster"
+  },
+  "brew.bcc.ratioLines": {
+    "source": "Ratio lines 1:1 to 1:6",
+    "translation": "Ratio-Linien 1:1 bis 1:6"
+  },
+  "brew.bcc.state.outsideRange": {
+    "source": "Outside chart range",
+    "translation": "Außerhalb des Bereichs"
+  },
+  "brew.bcc.state.unavailableMissingDoseYield": {
+    "source": "Chart unavailable: dose or yield missing.",
+    "translation": "Chart nicht verfügbar: Dosis oder Ertrag fehlt."
+  },
+  "settings.experience.grinder.eyebrow": {
+    "source": "Grinder",
+    "translation": "Mahlwerk"
+  },
+  "settings.experience.grinderOffset.title": {
+    "source": "EG-1 offset from burr lock",
+    "translation": "EG-1-Versatz ab Burr-Lock"
+  },
+  "settings.experience.grinderOffset.description": {
+    "source": "The Weber value shown for grind size is the ring reading plus this offset.",
+    "translation": "Der angezeigte Weber-Wert für den Mahlgrad ist der Ringwert plus dieser Versatz."
+  },
+  "settings.experience.grinderOffset.label": {
+    "source": "Offset",
+    "translation": "Versatz"
+  },
+  "settings.experience.grinderOffset.hint": {
+    "source": "Weber value at burr lock (ring 0). Default: 5.0.",
+    "translation": "Weber-Wert bei Burr-Lock (Ring 0). Standard: 5,0."
+  },
+  "newCoffee.entry.label": {
+    "source": "New coffee",
+    "translation": "Neue Sorte"
+  },
+  "newCoffee.title": {
+    "source": "New coffee",
+    "translation": "Neue Sorte"
+  },
+  "newCoffee.cancel": {
+    "source": "Cancel",
+    "translation": "Abbrechen"
+  },
+  "newCoffee.discard": {
+    "source": "Discard",
+    "translation": "Verwerfen"
+  },
+  "newCoffee.back": {
+    "source": "Back",
+    "translation": "Zurück"
+  },
+  "newCoffee.next": {
+    "source": "Next",
+    "translation": "Weiter"
+  },
+  "newCoffee.stepLabel": {
+    "source": "Step {step} of {total}",
+    "translation": "Schritt {step} von {total}"
+  },
+  "newCoffee.step.bean": {
+    "source": "Bean",
+    "translation": "Bohne"
+  },
+  "newCoffee.step.omni": {
+    "source": "Omni",
+    "translation": "Omni"
+  },
+  "newCoffee.step.base": {
+    "source": "Base profile",
+    "translation": "Basisprofil"
+  },
+  "newCoffee.step.start": {
+    "source": "Start value",
+    "translation": "Startwert"
+  },
+  "newCoffee.step.measure": {
+    "source": "Measurement",
+    "translation": "Messbezug"
+  },
+  "newCoffee.step.correction": {
+    "source": "Correction",
+    "translation": "Korrektur"
+  },
+  "newCoffee.step.save": {
+    "source": "Save",
+    "translation": "Speichern"
+  },
+  "newCoffee.factors.seed": {
+    "source": "Seed values",
+    "translation": "Seed-Werte"
+  },
+  "newCoffee.factors.kv": {
+    "source": "Learned factors",
+    "translation": "Gelernte Faktoren"
+  },
+  "newCoffee.resume.title": {
+    "source": "Resume?",
+    "translation": "Fortsetzen?"
+  },
+  "newCoffee.resume.body": {
+    "source": "An earlier \"New coffee\" run was left unfinished.",
+    "translation": "Ein begonnener Durchlauf von \"Neue Sorte\" liegt noch vor."
+  },
+  "newCoffee.resume.continue": {
+    "source": "Resume",
+    "translation": "Fortsetzen"
+  },
+  "newCoffee.resume.discard": {
+    "source": "Start over",
+    "translation": "Neu beginnen"
+  },
+  "newCoffee.error.generic": {
+    "source": "{message}",
+    "translation": "{message}"
+  },
+  "newCoffee.error.beanIncomplete": {
+    "source": "Enter at least the roaster and the name.",
+    "translation": "Gib mindestens Röster und Name ein."
+  },
+  "newCoffee.error.profileRequired": {
+    "source": "Choose a base profile first.",
+    "translation": "Wähl zuerst ein Basisprofil."
+  },
+  "newCoffee.error.saveNameRequired": {
+    "source": "Enter a name for the new variety.",
+    "translation": "Gib einen Namen für die neue Sorte ein."
+  },
+  "newCoffee.error.sensorNotFound": {
+    "source": "TDS sensor not found. Enter the value by hand.",
+    "translation": "TDS-Sensor nicht gefunden. Trag den Wert von Hand ein."
+  },
+  "newCoffee.error.sensorNoTds": {
+    "source": "TDS sensor returned no reading. Enter the value by hand.",
+    "translation": "TDS-Sensor hat keinen Messwert geliefert. Trag den Wert von Hand ein."
+  },
+  "newCoffee.error.unknownCode": {
+    "source": "Unknown error ({code}).",
+    "translation": "Unbekannter Fehler ({code})."
+  },
+  "newCoffee.error.favoriteSlotFailed": {
+    "source": "The profile was saved, but the favourite slot could not be set.",
+    "translation": "Profil gespeichert, Favoriten-Slot konnte aber nicht gesetzt werden."
+  },
+  "newCoffee.save.duplicate": {
+    "source": "Decaid did not create a profile of its own: the settings are identical to \"{name}\". Change the target yield or temperature and save again.",
+    "translation": "Decaid hat kein eigenes Profil angelegt: Die Einstellungen sind identisch mit \"{name}\". Ändere Zielmenge oder Temperatur und speichere erneut."
+  },
+  "newCoffee.bean.roaster": {
+    "source": "Roaster",
+    "translation": "Röster"
+  },
+  "newCoffee.bean.name": {
+    "source": "Name",
+    "translation": "Name"
+  },
+  "newCoffee.bean.kind": {
+    "source": "Kind",
+    "translation": "Art"
+  },
+  "newCoffee.bean.kind.singleOrigin": {
+    "source": "Single origin",
+    "translation": "Single Origin"
+  },
+  "newCoffee.bean.kind.blend": {
+    "source": "Blend",
+    "translation": "Blend"
+  },
+  "newCoffee.bean.country": {
+    "source": "Country",
+    "translation": "Herkunftsland"
+  },
+  "newCoffee.bean.region": {
+    "source": "Region",
+    "translation": "Region"
+  },
+  "newCoffee.bean.processing": {
+    "source": "Processing",
+    "translation": "Aufbereitung"
+  },
+  "newCoffee.bean.processing.unset": {
+    "source": "Not set",
+    "translation": "Nicht angegeben"
+  },
+  "newCoffee.bean.processing.washed": {
+    "source": "Washed",
+    "translation": "Gewaschen"
+  },
+  "newCoffee.bean.processing.natural": {
+    "source": "Natural",
+    "translation": "Natural"
+  },
+  "newCoffee.bean.processing.honey": {
+    "source": "Honey",
+    "translation": "Honey"
+  },
+  "newCoffee.bean.processing.semiWashed": {
+    "source": "Semi-washed",
+    "translation": "Semi-washed"
+  },
+  "newCoffee.bean.processing.anaerobic": {
+    "source": "Anaerobic",
+    "translation": "Anaerob"
+  },
+  "newCoffee.bean.processing.mixed": {
+    "source": "Mixed",
+    "translation": "Gemischt"
+  },
+  "newCoffee.bean.roastGrade": {
+    "source": "Roast level",
+    "translation": "Röstgrad"
+  },
+  "newCoffee.bean.roastGrade.unset": {
+    "source": "Not set",
+    "translation": "Nicht angegeben"
+  },
+  "newCoffee.bean.roastGrade.light": {
+    "source": "Light",
+    "translation": "Hell"
+  },
+  "newCoffee.bean.roastGrade.mediumLight": {
+    "source": "Medium-light",
+    "translation": "Mittelhell"
+  },
+  "newCoffee.bean.roastGrade.medium": {
+    "source": "Medium",
+    "translation": "Mittel"
+  },
+  "newCoffee.bean.roastGrade.mediumDark": {
+    "source": "Medium-dark",
+    "translation": "Mitteldunkel"
+  },
+  "newCoffee.bean.roastGrade.dark": {
+    "source": "Dark",
+    "translation": "Dunkel"
+  },
+  "newCoffee.bean.roastDate": {
+    "source": "Roast date",
+    "translation": "Röstdatum"
+  },
+  "newCoffee.bean.roastDateUnknown": {
+    "source": "Roast date unknown",
+    "translation": "Röstdatum unbekannt"
+  },
+  "newCoffee.omni.hint": {
+    "source": "Grind the sample at ring 0.8 for the Omni reading.",
+    "translation": "Probe für den Omni-Wert bei Ring 0,8 mahlen."
+  },
+  "newCoffee.omni.agtronBean": {
+    "source": "Agtron, bean",
+    "translation": "Agtron Bohne"
+  },
+  "newCoffee.omni.agtronGround": {
+    "source": "Agtron, ground (SCA)",
+    "translation": "Agtron Pulver (SCA)"
+  },
+  "newCoffee.base.profile": {
+    "source": "Base profile",
+    "translation": "Basisprofil"
+  },
+  "newCoffee.base.profilePlaceholder": {
+    "source": "Choose a profile",
+    "translation": "Profil wählen"
+  },
+  "newCoffee.base.profileSuggested": {
+    "source": "Suggestion: {name}",
+    "translation": "Vorschlag: {name}"
+  },
+  "newCoffee.base.dose": {
+    "source": "Dose (g)",
+    "translation": "Dosis (g)"
+  },
+  "newCoffee.base.targetYield": {
+    "source": "Target yield (g)",
+    "translation": "Zielmenge (g)"
+  },
+  "newCoffee.base.frozen": {
+    "source": "Beans ground frozen",
+    "translation": "Bohnen gefroren gemahlen"
+  },
+  "newCoffee.start.reasoning": {
+    "source": "Reasoning",
+    "translation": "Begründung"
+  },
+  "newCoffee.start.term.reference": {
+    "source": "Reference (Go Nuts)",
+    "translation": "Referenz (Go Nuts)"
+  },
+  "newCoffee.start.term.referenceValue": {
+    "source": "Weber {value}",
+    "translation": "Weber {value}"
+  },
+  "newCoffee.start.term.agtron": {
+    "source": "Agtron",
+    "translation": "Agtron"
+  },
+  "newCoffee.start.term.age": {
+    "source": "Roast age",
+    "translation": "Röstalter"
+  },
+  "newCoffee.start.term.dose": {
+    "source": "Dose",
+    "translation": "Dosis"
+  },
+  "newCoffee.start.term.frozen": {
+    "source": "Frozen",
+    "translation": "Gefroren"
+  },
+  "newCoffee.start.term.learned": {
+    "source": "Learned offset (VM)",
+    "translation": "Gelernter Versatz (VM)"
+  },
+  "newCoffee.start.term.unknown": {
+    "source": "unknown, 0",
+    "translation": "unbekannt, 0"
+  },
+  "newCoffee.ticksValue": {
+    "source": {
+      "one": "{count} tick",
+      "other": "{count} ticks"
+    },
+    "translation": {
+      "one": "{count} Strich",
+      "other": "{count} Striche"
+    }
+  },
+  "newCoffee.start.grinder.found": {
+    "source": "EG-1 grinder found in Decaid.",
+    "translation": "EG-1-Mühle in Decaid gefunden."
+  },
+  "newCoffee.start.grinder.created": {
+    "source": "EG-1 grinder created in Decaid.",
+    "translation": "EG-1-Mühle in Decaid angelegt."
+  },
+  "newCoffee.start.apply": {
+    "source": "Apply",
+    "translation": "Übernehmen"
+  },
+  "newCoffee.start.applied": {
+    "source": "Applied to the workflow.",
+    "translation": "Auf den Workflow übertragen."
+  },
+  "newCoffee.measure.loadLatest": {
+    "source": "Load last shot",
+    "translation": "Letzten Bezug laden"
+  },
+  "newCoffee.measure.waiting": {
+    "source": "Waiting for a saved shot…",
+    "translation": "Warte auf gespeicherten Bezug…"
+  },
+  "newCoffee.measure.time": {
+    "source": "Time",
+    "translation": "Zeit"
+  },
+  "newCoffee.measure.plateauFlow": {
+    "source": "Plateau flow",
+    "translation": "Plateau-Fluss"
+  },
+  "newCoffee.measure.yield": {
+    "source": "Yield",
+    "translation": "Ertrag"
+  },
+  "newCoffee.measure.choked": {
+    "source": "Shot choked",
+    "translation": "Bezug erstickt"
+  },
+  "newCoffee.measure.measureTds": {
+    "source": "Measure TDS",
+    "translation": "TDS messen"
+  },
+  "newCoffee.measure.tds": {
+    "source": "TDS (%)",
+    "translation": "TDS (%)"
+  },
+  "newCoffee.measure.ey": {
+    "source": "Extraction yield (%)",
+    "translation": "Extraktion (%)"
+  },
+  "newCoffee.measure.grinderMismatch": {
+    "source": "This shot ran with ring {actual}, not the start value {applied}.",
+    "translation": "Dieser Bezug lief mit Ring {actual}, nicht mit dem Startwert {applied}."
+  },
+  "newCoffee.measure.shotStale": {
+    "source": "This shot is older than this assistant run.",
+    "translation": "Dieser Bezug ist älter als der Start dieses Assistenten."
+  },
+  "newCoffee.measure.shotProfileMismatch": {
+    "source": "This shot ran with a different profile ({name}).",
+    "translation": "Dieser Bezug lief mit einem anderen Profil ({name})."
+  },
+  "newCoffee.measure.tasteTitle": {
+    "source": "Taste",
+    "translation": "Geschmack"
+  },
+  "newCoffee.measure.taste.sour": {
+    "source": "Sour",
+    "translation": "Sauer"
+  },
+  "newCoffee.measure.taste.bitter": {
+    "source": "Bitter",
+    "translation": "Bitter"
+  },
+  "newCoffee.measure.taste.separated": {
+    "source": "Separated",
+    "translation": "Getrennt"
+  },
+  "newCoffee.measure.taste.round": {
+    "source": "Round",
+    "translation": "Rund"
+  },
+  "newCoffee.measure.taste.thin": {
+    "source": "Thin body",
+    "translation": "Körper dünn"
+  },
+  "newCoffee.measure.taste.full": {
+    "source": "Full body",
+    "translation": "Körper voll"
+  },
+  "newCoffee.measure.taste.nutty": {
+    "source": "Nutty",
+    "translation": "Nuss deutlich"
+  },
+  "newCoffee.measure.taste.fruity": {
+    "source": "Fruity",
+    "translation": "Frucht deutlich"
+  },
+  "newCoffee.measure.save": {
+    "source": "Save measurement",
+    "translation": "Messung speichern"
+  },
+  "newCoffee.measure.saved": {
+    "source": "Measurement saved.",
+    "translation": "Messung gespeichert."
+  },
+  "newCoffee.correction.reasoning": {
+    "source": "Reasoning",
+    "translation": "Begründung"
+  },
+  "newCoffee.correction.reason.choked": {
+    "source": "Choked → {delta}.",
+    "translation": "Erstickt → {delta}."
+  },
+  "newCoffee.correction.reason.flow": {
+    "source": "Flow {measured} ml/s instead of target {target} ml/s → {delta}.",
+    "translation": "Fluss {measured} ml/s statt Ziel {target} ml/s → {delta}."
+  },
+  "newCoffee.correction.reason.flowCapped": {
+    "source": "Flow {measured} ml/s instead of target {target} ml/s → {delta} (capped).",
+    "translation": "Fluss {measured} ml/s statt Ziel {target} ml/s → {delta} (gedeckelt)."
+  },
+  "newCoffee.correction.reason.tasteSourKnown": {
+    "source": "Sour, EY {ey}% < {eyLow}% → {delta}.",
+    "translation": "Sauer, EY {ey} % < {eyLow} % → {delta}."
+  },
+  "newCoffee.correction.reason.tasteSourUnknown": {
+    "source": "Sour, EY unknown → {delta}.",
+    "translation": "Sauer, EY unbekannt → {delta}."
+  },
+  "newCoffee.correction.reason.tasteBitterKnown": {
+    "source": "Bitter, EY {ey}% > {eyHigh}% → {delta}.",
+    "translation": "Bitter, EY {ey} % > {eyHigh} % → {delta}."
+  },
+  "newCoffee.correction.reason.tasteBitterUnknown": {
+    "source": "Bitter, EY unknown → {delta}.",
+    "translation": "Bitter, EY unbekannt → {delta}."
+  },
+  "newCoffee.correction.reason.onTarget": {
+    "source": "On target.",
+    "translation": "Am Ziel."
+  },
+  "newCoffee.correction.reason.noFlow": {
+    "source": "No flow reading — grind unchanged.",
+    "translation": "Kein Fluss-Wert — Mahlgrad unverändert."
+  },
+  "newCoffee.correction.another": {
+    "source": "Another shot",
+    "translation": "Noch ein Bezug"
+  },
+  "newCoffee.correction.done": {
+    "source": "Good as is",
+    "translation": "Passt"
+  },
+  "newCoffee.save.name": {
+    "source": "Variety name",
+    "translation": "Sortenname"
+  },
+  "newCoffee.save.namePlaceholder": {
+    "source": "e.g. Red Brick",
+    "translation": "z. B. Red Brick"
+  },
+  "newCoffee.save.temperature": {
+    "source": "Temperature (°C)",
+    "translation": "Temperatur (°C)"
+  },
+  "newCoffee.save.favoriteSlot": {
+    "source": "Favourite slot",
+    "translation": "Favoriten-Slot"
+  },
+  "newCoffee.save.favoriteSlot.none": {
+    "source": "None",
+    "translation": "Keiner"
+  },
+  "newCoffee.save.favoriteSlot.occupied": {
+    "source": "{name} (in use)",
+    "translation": "{name} (belegt)"
+  },
+  "newCoffee.save.saveProfile": {
+    "source": "Save as new profile",
+    "translation": "Als neues Profil speichern"
+  },
+  "newCoffee.save.saved": {
+    "source": "Saved as \"{name}\".",
+    "translation": "Als \"{name}\" gespeichert."
+  },
+  "newCoffee.save.finish": {
+    "source": "Done",
+    "translation": "Fertig"
+  },
+  "brew.bcc.history.count": {
+    "source": {
+      "one": "{count} previous shot",
+      "other": "{count} previous shots"
+    },
+    "translation": {
+      "one": "{count} früherer Bezug",
+      "other": "{count} frühere Bezüge"
+    }
+  },
+  "brew.bcc.history.values": {
+    "source": "{date} · EXT {ext} % · TDS {tds} % · Dose {dose} g · Yield {yield} g · Ratio {ratio}",
+    "translation": "{date} · EXT {ext} % · TDS {tds} % · Dosis {dose} g · Ertrag {yield} g · Verhältnis {ratio}"
+  },
+  "brew.bcc.history.heuristic": {
+    "source": "Matched by roaster/name, not confirmed",
+    "translation": "Zuordnung nach Röster/Name, nicht bestätigt"
+  },
+  "brew.bcc.history.loading": {
+    "source": "Loading previous shots…",
+    "translation": "Frühere Bezüge werden geladen …"
+  },
+  "brew.bcc.history.error": {
+    "source": "Previous shots could not be loaded.",
+    "translation": "Frühere Bezüge konnten nicht geladen werden."
+  },
+  "brew.bcc.history.partialError": {
+    "source": "{count} previous shots could not be loaded.",
+    "translation": "{count} frühere Bezüge konnten nicht geladen werden."
+  },
+  "brew.bcc.history.pointAriaLabel": {
+    "source": "Previous shot from {date}: EXT {ext} %, TDS {tds} %{outside}",
+    "translation": "Früherer Bezug vom {date}: EXT {ext} %, TDS {tds} %{outside}"
+  },
+  "brew.bcc.history.unknownDate": {
+    "source": "Unknown date",
+    "translation": "Datum unbekannt"
+  },
+  "brew.profile.workflowOnly": {
+    "source": "Not in the library",
+    "translation": "Nicht in der Bibliothek"
+  },
+  "brew.liveTds.reconnecting": {
+    "source": "R2 reconnecting… (attempt {attempt}/{attempts})",
+    "translation": "R2 verbindet neu … (Versuch {attempt}/{attempts})"
+  },
+  "brew.liveTds.r2.noLiquid": {
+    "source": "no liquid on the lens",
+    "translation": "keine Flüssigkeit auf der Linse"
+  },
+  "brew.liveTds.r2.beyondRange": {
+    "source": "reading beyond the measuring range",
+    "translation": "Wert außerhalb des Messbereichs"
+  },
+  "brew.liveTds.error.sensorDisconnected": {
+    "source": "TDS-02 · Lost the connection to the R2. Wait for it to reconnect, then try again.",
+    "translation": "TDS-02 · Verbindung zum R2 abgerissen. Warte, bis er wieder verbunden ist, und versuch es erneut."
+  },
+  "brew.liveTds.error.measureRejected": {
+    "source": "TDS-03 · The R2 reports an error: {detail}. Check the sample, wipe the lens dry, try again.",
+    "translation": "TDS-03 · R2 meldet Fehler: {detail}. Probe prüfen, Linse trocken wischen, erneut versuchen."
+  },
+  "brew.liveTds.error.measureTimeout": {
+    "source": "TDS-04 · The R2 did not answer in time. Give it a moment or restart it, then try again.",
+    "translation": "TDS-04 · Der R2 hat nicht rechtzeitig geantwortet. Gib ihm etwas Zeit oder starte ihn neu, dann erneut versuchen."
+  },
+  "brew.liveTds.error.unknown": {
+    "source": "TDS-08 · Unknown error during the TDS measurement ({detail}). Try again; if it persists, restart the R2.",
+    "translation": "TDS-08 · Unbekannter Fehler bei der TDS-Messung ({detail}). Erneut versuchen; bleibt es dabei, den R2 neu starten."
+  },
+  "liveTdsNotice.measuredValue": {
+    "source": "TDS {tds} %",
+    "translation": "TDS {tds} %"
+  },
+  "liveTdsNotice.saveFailed": {
+    "source": "TDS-06 · Measured, not saved yet — “Try again” saves this value.",
+    "translation": "TDS-06 · Gemessen, noch nicht gespeichert — „Erneut versuchen“ speichert diesen Wert nach."
+  },
+  "liveTdsNotice.shotMismatch": {
+    "source": "TDS-07 · Measured, but can no longer be matched to this shot.",
+    "translation": "TDS-07 · Gemessen, diesem Bezug aber nicht mehr zuzuordnen."
+  },
+  "liveTdsNotice.historyComparison": {
+    "source": "Last shot · EXT {ext} % · TDS {tds} %",
+    "translation": "Letzter Bezug · EXT {ext} % · TDS {tds} %"
+  },
+  "liveTdsNotice.measuredRegion": {
+    "source": "Measured TDS value with a save error",
+    "translation": "Gemessener TDS-Wert mit Speicherfehler"
+  },
+  "liveTdsNotice.invalidReading": {
+    "source": "TDS-05 · Reading {detail} is implausible. Is the lens wet? Measure again.",
+    "translation": "TDS-05 · Messwert {detail} ist unplausibel. Linse benetzt? Erneut messen."
+  },
+  "liveTdsNotice.repeating": {
+    "source": "Repeating measurement… ({code}; attempt {attempt}/{attempts})",
+    "translation": "Messung wird wiederholt … ({code}; Versuch {attempt}/{attempts})"
+  },
+  "liveTdsNotice.cancel": {
+    "source": "Cancel",
+    "translation": "Abbrechen"
+  },
+  "liveTdsNotice.historyColumn": {
+    "source": "TDS",
+    "translation": "TDS"
+  },
+  "liveTdsNotice.historyNotMeasured": {
+    "source": "not measured",
+    "translation": "nicht gemessen"
+  },
+  "liveTdsNotice.historyUnknown": {
+    "source": "unknown",
+    "translation": "unbekannt"
+  },
+  "brewAdvice.region": {
+    "source": "Advice from the rule engine",
+    "translation": "Rat des Regelwerks"
+  },
+  "brewAdvice.newValue": {
+    "source": "new setting {value}",
+    "translation": "neuer Wert {value}"
+  },
+  "brewAdvice.rule": {
+    "source": "Rule {rule}",
+    "translation": "Regel {rule}"
+  },
+  "brewAdvice.ruleWithConfidence": {
+    "source": "Rule {rule} · confidence {percent} %",
+    "translation": "Regel {rule} · Konfidenz {percent} %"
+  },
+  "brewAdvice.observationsLabel": {
+    "source": "Observations",
+    "translation": "Beobachtungen"
+  },
+  "brew.liveTds.settlingStatus": {
+    "source": "R2 still measuring… first reading {tds} %",
+    "translation": "R2 misst noch … erster Wert {tds} %"
+  },
+  "brew.liveTds.secondIn": {
+    "source": "2nd reading in {seconds} s",
+    "translation": "2. Messung in {seconds} s"
+  },
+  "brew.liveTds.measuringSecond": {
+    "source": "Measuring 2nd…",
+    "translation": "Messe 2. Wert …"
+  },
+  "brew.liveTds.waitingSecondStatus": {
+    "source": "1st reading {tds} % – 2nd reading in {seconds} s",
+    "translation": "1. Messung {tds} % – 2. Messung in {seconds} s"
+  },
+  "brew.liveTds.measuringSecondStatus": {
+    "source": "1st reading {tds} % – measuring the 2nd with the R2…",
+    "translation": "1. Messung {tds} % – messe den 2. Wert mit dem R2 …"
+  },
+  "brew.liveTds.skipSecond": {
+    "source": "Keep one reading",
+    "translation": "Nur eine Messung"
+  },
+  "brew.liveTds.protokoll.doppel": {
+    "source": "1st {erste} % · 2nd {zweite} % · mean {mittel} % · spread {streuung}",
+    "translation": "1. {erste} % · 2. {zweite} % · Mittel {mittel} % · Streuung {streuung}"
+  },
+  "brew.liveTds.protokoll.einzel": {
+    "source": "Single reading: {erste} %",
+    "translation": "Nur eine Messung: {erste} %"
+  },
+  "brew.liveTds.protokoll.streuungHoch": {
+    "source": "Spread high, measure again",
+    "translation": "Streuung hoch, noch einmal messen"
+  },
+  "brew.liveTds.protokoll.einzelAbgebrochen": {
+    "source": "2nd reading cancelled – only the 1st value was stored",
+    "translation": "2. Messung abgebrochen – gespeichert ist nur der 1. Wert"
+  },
+  "brew.liveTds.protokoll.einzelFehlgeschlagen": {
+    "source": "2nd reading failed – only the 1st value was stored",
+    "translation": "2. Messung fehlgeschlagen – gespeichert ist nur der 1. Wert"
+  },
+  "adviceRating.region": {
+    "source": "Rating after advice",
+    "translation": "Bewertung nach Rat"
+  },
+  "adviceRating.prompt": {
+    "source": "How was this pull?",
+    "translation": "Wie war dieser Bezug?"
+  },
+  "adviceRating.adviceWas": {
+    "source": "Advice was: {advice}",
+    "translation": "Rat war: {advice}"
+  },
+  "adviceRating.followed.ja": {
+    "source": "followed: yes",
+    "translation": "befolgt: ja"
+  },
+  "adviceRating.followed.nein": {
+    "source": "followed: no",
+    "translation": "befolgt: nein"
+  },
+  "adviceRating.followed.unbekannt": {
+    "source": "followed: unknown",
+    "translation": "befolgt: unbekannt"
+  },
+  "adviceRating.change.mahlgrad": {
+    "source": "grind {from} → {to}",
+    "translation": "Mahlgrad {from} → {to}"
+  },
+  "adviceRating.change.ertrag": {
+    "source": "yield {from} g → {to} g",
+    "translation": "Ertrag {from} g → {to} g"
+  },
+  "adviceRating.change.dosis": {
+    "source": "dose {from} g → {to} g",
+    "translation": "Dosis {from} g → {to} g"
+  },
+  "adviceRating.rate": {
+    "source": "Rate",
+    "translation": "Bewerten"
+  },
+  "adviceRating.dismiss": {
+    "source": "Not now",
+    "translation": "Nicht jetzt"
+  },
+  "adviceRating.noteLabel": {
+    "source": "Score (1–10)",
+    "translation": "Note (1–10)"
+  },
+  "adviceRating.noteAria": {
+    "source": "Score {note}",
+    "translation": "Note {note}"
+  },
+  "adviceRating.termsLabel": {
+    "source": "Taste",
+    "translation": "Geschmack"
+  },
+  "adviceRating.moreTerms": {
+    "source": "More terms",
+    "translation": "Weitere Begriffe"
+  },
+  "adviceRating.fewerTerms": {
+    "source": "Fewer terms",
+    "translation": "Weniger Begriffe"
+  },
+  "adviceRating.save": {
+    "source": "Save rating",
+    "translation": "Bewertung speichern"
+  },
+  "adviceRating.saving": {
+    "source": "Saving …",
+    "translation": "Speichert …"
+  },
+  "adviceRating.cancel": {
+    "source": "Cancel",
+    "translation": "Abbrechen"
+  },
+  "adviceRating.saved": {
+    "source": "Rating saved – it reaches the advice with the next sync.",
+    "translation": "Bewertung gespeichert – sie geht mit dem nächsten Sync an den Rat."
+  },
+  "adviceRating.error": {
+    "source": "Rating not saved ({detail}). Please try again.",
+    "translation": "Bewertung nicht gespeichert ({detail}). Bitte erneut versuchen."
+  },
+  "kaffeeKachel.title": {
+    "source": "Coffee",
+    "translation": "Kaffee"
+  },
+  "kaffeeKachel.close": {
+    "source": "Close coffee panel",
+    "translation": "Kaffee-Bereich schließen"
+  },
+  "kaffeeKachel.loading": {
+    "source": "Loading …",
+    "translation": "Lädt …"
+  },
+  "kaffeeKachel.empty": {
+    "source": "No opened coffee. Batches appear here once they have an open date and are not frozen.",
+    "translation": "Kein geöffneter Kaffee. Chargen erscheinen hier, sobald sie ein Öffnungsdatum haben und nicht eingefroren sind."
+  },
+  "kaffeeKachel.loadError": {
+    "source": "Could not load coffees. Please check your connection and try again.",
+    "translation": "Kaffees konnten nicht geladen werden. Bitte Verbindung prüfen und erneut versuchen."
+  },
+  "kaffeeKachel.openedOn": {
+    "source": "opened {date}",
+    "translation": "geöffnet am {date}"
+  },
+  "kaffeeKachel.noDefault": {
+    "source": "no profile – choose an alternative",
+    "translation": "kein Profil – Alternative wählen"
+  },
+  "kaffeeKachel.grams": {
+    "source": "{value} g",
+    "translation": "{value} g"
+  },
+  "kaffeeKachel.doseYield": {
+    "source": "{dose} → {yield}",
+    "translation": "{dose} → {yield}"
+  },
+  "kaffeeKachel.select": {
+    "source": "Set {coffee}",
+    "translation": "{coffee} einstellen"
+  },
+  "kaffeeKachel.profile": {
+    "source": "Profile",
+    "translation": "Profil"
+  },
+  "kaffeeKachel.defaultTag": {
+    "source": "Default",
+    "translation": "Standard"
+  },
+  "kaffeeKachel.alsStandard": {
+    "source": "★ as default",
+    "translation": "★ als Standard"
+  },
+  "kaffeeKachel.alsStandardAria": {
+    "source": "Make {title} the default",
+    "translation": "{title} als Standard setzen"
+  },
+  "kaffeeKachel.options": {
+    "source": "Suggestions",
+    "translation": "Vorschläge"
+  },
+  "kaffeeKachel.option.confidence": {
+    "source": "{percent}% confident",
+    "translation": "{percent} % sicher"
+  },
+  "kaffeeKachel.option.time": {
+    "source": "≈ {seconds} s",
+    "translation": "≈ {seconds} s"
+  },
+  "kaffeeKachel.option.ey": {
+    "source": "EY {ey}%",
+    "translation": "EY {ey} %"
+  },
+  "kaffeeKachel.banner.pausiert": {
+    "source": "Claude paused",
+    "translation": "Claude pausiert"
+  },
+  "kaffeeKachel.banner.warnung": {
+    "source": "Claude credit low",
+    "translation": "Claude-Guthaben niedrig"
+  },
+  "kaffeeKachel.meldung.gewaehlt": {
+    "source": "{title} is set",
+    "translation": "{title} ist eingestellt"
+  },
+  "kaffeeKachel.meldung.vorgemerkt": {
+    "source": "Queued – it is sent as soon as the service is reachable",
+    "translation": "Vorgemerkt – wird übertragen, sobald der Dienst erreichbar ist"
+  },
+  "kaffeeKachel.meldung.profilNichtGefunden": {
+    "source": "Profile not on the tablet",
+    "translation": "Profil nicht auf dem Tablet"
+  },
+  "kaffeeKachel.meldung.kaffeeOhneProfil": {
+    "source": "No profile stored for this coffee",
+    "translation": "Kein Profil für diesen Kaffee hinterlegt"
+  },
+  "kaffeeKachel.meldung.standardGesetzt": {
+    "source": "{title} is now the default",
+    "translation": "{title} ist jetzt Standard"
+  },
+  "kaffeeKachel.meldung.optionAngewandt": {
+    "source": "Applied: {title}",
+    "translation": "Angewandt: {title}"
+  },
+  "kaffeeKachel.meldung.optionVeraltet": {
+    "source": "Profile has changed, suggest again",
+    "translation": "Profil hat sich geändert, neu vorschlagen"
+  },
+  "kaffeeKachel.meldung.optionBereitsAngewandt": {
+    "source": "This suggestion was already applied",
+    "translation": "Dieser Vorschlag wurde bereits angewandt"
+  },
+  "kaffeeKachel.meldung.optionUnbekannt": {
+    "source": "This suggestion is no longer available",
+    "translation": "Dieser Vorschlag ist nicht mehr verfügbar"
+  },
+  "kaffeeKachel.meldung.laeuft": {
+    "source": "A change is already running, please wait a moment",
+    "translation": "Eine Änderung läuft bereits, bitte kurz warten"
+  },
+  "kaffeeKachel.meldung.ausgangVoll": {
+    "source": "Queue is full – nothing was queued, please try again later",
+    "translation": "Warteschlange voll – nichts vorgemerkt, bitte später erneut versuchen"
+  },
+  "kaffeeKachel.meldung.fehler": {
+    "source": "Could not complete the action. Please try again later.",
+    "translation": "Aktion konnte nicht abgeschlossen werden. Bitte später erneut versuchen."
+  },
+  "kaffeeKachel.bereit.title": {
+    "source": "ready",
+    "translation": "bereit"
+  },
+  "kaffeeKachel.bereit.leer": {
+    "source": "No unopened batch ready.",
+    "translation": "Keine ungeöffnete Charge bereit."
+  },
+  "kaffeeKachel.bereit.oeffnen": {
+    "source": "Open",
+    "translation": "Öffnen"
+  },
+  "kaffeeKachel.bereit.oeffnenAria": {
+    "source": "Open {coffee}",
+    "translation": "{coffee} öffnen"
+  },
+  "kaffeeKachel.bereit.roestung": {
+    "source": "roasted {date}",
+    "translation": "geröstet am {date}"
+  },
+  "kaffeeKachel.bereit.roestungUnbekannt": {
+    "source": "Roast date unknown",
+    "translation": "Röstdatum unbekannt"
+  },
+  "kaffeeKachel.bereit.tage": {
+    "source": {
+      "one": "{count} day since roasting",
+      "other": "{count} days since roasting"
+    },
+    "translation": {
+      "one": "{count} Tag seit Röstung",
+      "other": "{count} Tage seit Röstung"
+    }
+  },
+  "kaffeeKachel.bereit.berechnet": {
+    "source": "Profile is being calculated …",
+    "translation": "Profil wird berechnet …"
+  },
+  "kaffeeKachel.bereit.keinProfil": {
+    "source": "no profile – choose an alternative",
+    "translation": "kein Profil – Alternative wählen"
+  },
+  "kaffeeKachel.bereit.fertig": {
+    "source": "Batch opened, profile ready",
+    "translation": "Charge geöffnet, Profil bereit"
+  },
+  "kaffeeKachel.bereit.chargeUnbekannt": {
+    "source": "This batch was not found. The list is being refreshed …",
+    "translation": "Diese Charge wurde nicht gefunden. Die Liste wird aktualisiert …"
+  },
+  "kaffeeKachel.bereit.schonGeoeffnet": {
+    "source": "This batch is already open. The list is being refreshed …",
+    "translation": "Diese Charge ist bereits geöffnet. Die Liste wird aktualisiert …"
+  },
+  "kaffeeKachel.bereit.dienstNichtErreichbar": {
+    "source": "The coffee service is unavailable. Please try again later.",
+    "translation": "Der Kaffeedienst ist nicht erreichbar. Bitte später erneut versuchen."
+  },
+  "kaffeeKachel.bereit.netz": {
+    "source": "No connection while opening. Please check your connection.",
+    "translation": "Keine Verbindung beim Öffnen. Bitte Verbindung prüfen."
+  },
+  "kaffeeKachel.bereit.fehler": {
+    "source": "Opening could not be confirmed. Please try again later.",
+    "translation": "Öffnen konnte nicht bestätigt werden. Bitte später erneut versuchen."
+  },
+  "kaffeeKachel.bereit.zeitAbgelaufen": {
+    "source": "No profile confirmed after three minutes. The list is being refreshed … Please choose a profile.",
+    "translation": "Nach drei Minuten ist kein Profil bestätigt. Die Liste wird aktualisiert … Bitte ein Profil wählen."
+  },
+  "kaffeeKachel.option.wiederholen": {
+    "source": "Keep settings, check puck prep and repeat",
+    "translation": "Gleich lassen, Vorbereitung prüfen und wiederholen"
+  },
+  "kaffeeKachel.meldung.gewaehltOhneTitel": {
+    "source": "Coffee is set",
+    "translation": "Kaffee ist eingestellt"
+  },
+  "kaffeeKachel.meldung.wiederholen": {
+    "source": "Noted – repeat as is",
+    "translation": "Gemerkt – gleich wiederholen"
+  },
+  "kaffeeKachel.meldung.netz": {
+    "source": "Tablet service unreachable. Please check your connection and try again.",
+    "translation": "Tablet-Dienst nicht erreichbar. Bitte Verbindung prüfen und erneut versuchen."
+  },
+  "kaffeeKachel.meldung.speicherNochNichtGelesen": {
+    "source": "Coffee data is still loading. Please wait a moment and try again.",
+    "translation": "Kaffeedaten werden noch geladen. Bitte kurz warten und erneut versuchen."
+  },
+  "kaffeeKachel.bereit.analyseLaeuft": {
+    "source": "A calculation is already running for this batch. The list is being refreshed …",
+    "translation": "Für diese Charge läuft schon eine Berechnung. Die Liste wird aktualisiert …"
+  },
+  "kaffeeKachel.meldung.bohneNichtGefunden": {
+    "source": "This coffee was not found. The list is being refreshed …",
+    "translation": "Dieser Kaffee wurde nicht gefunden. Die Liste wird aktualisiert …"
+  },
+  "kaffeeKachel.menuLabel": {
+    "source": "Coffee",
+    "translation": "Kaffee"
+  },
+  "kaffeeKachel.menuKeywords": {
+    "source": "coffee beans batches profiles opening suggestions",
+    "translation": "Kaffee Bohnen Chargen Profile Öffnen Vorschläge"
+  },
+  "kaffeeKachel.menuDescription": {
+    "source": "Opened coffees, profiles and ready batches.",
+    "translation": "Geöffnete Kaffees, Profile und bereitliegende Chargen."
+  },
+  "kaffeeKachel.meldung.wahlUeberholt": {
+    "source": "A newer selection has superseded this action.",
+    "translation": "Eine neuere Auswahl hat diese Aktion abgelöst."
   }
 }

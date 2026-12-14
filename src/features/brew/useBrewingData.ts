@@ -1,12 +1,13 @@
+import { bestaetigeManuelleProfilwahl, manuelleProfilwahl } from '../kaffeeKachel/manuelleProfilwahl.ts'
 import { useEffect, useRef, useState } from 'react'
 import { withDisplayedScaleWeight, withHomeMachineDisplay, withHomeTankDisplay, withScaleConnection, withUnknownSteamState } from './homeDisplayUpdates'
 import { cloneJsonData, createId } from '../../utils/browserCompatibility'
-import { t } from '../../i18n/index.ts'
+import { meldeProfilGespeichert } from '../kaffeeKachel/kaffeeHaken.ts'
+import { formatDecimal, t } from '../../i18n/index.ts'
 import { playCompletionSound } from '../../audio/completionSound'
-import { deleteProfile, updateSettings } from '../../api/decaid/client'
+import { deleteProfile } from '../../api/decaid/client'
 import { librarySaveMetadata } from '../profiles/profileLibraryModel'
 import { assertProfileDeletionAllowed, canDeleteProfile, deleteVerifiedUserProfile, favoritesWithoutProfile } from '../profiles/profileDeletion'
-import { hotWaterWeightStoppingPatch } from '../settings/yieldLookAhead'
 import { hotWaterSettings } from './hotWaterSettings'
 import type { HotWaterShotSettings } from './hotWaterSync'
 import { hotWaterTargetTemperature } from './hotWaterSync'
@@ -16,7 +17,7 @@ import { reconcileStageReasons, type StageAdvanceEvidence } from './stageMoveOn'
 import { readStageEvidence, saveStageEvidence, withStageEvidence } from './stageEvidenceStorage'
 import { recordedStopReason, weightAdvanceEvidence } from './stageShotEvents'
 import type { DecaidProfileStep, ShotRecord, ShotStateEvent } from '../../api/decaid/types'
-import { connectDevice, createProfile, DecaidApiError, getDecentAccountStatus, getDevices, getFavoriteAssignments, getLatestShot, getMachineSettings, getProfile, getProfiles, getSettings, getSharedSetting, getShot, getShotHistory, getWorkflow, scanForDevices, setMachineProfile, setMachineState, setSharedSetting, tareScale, updateProfile, updateProfileMetadata, updateWorkflow } from '../../api/decaid/client'
+import { connectDevice, createProfile, DecaidApiError, getDecentAccountStatus, getDevices, getFavoriteAssignments, getLatestShot, getProfile, getProfiles, getSettings, getSharedSetting, getShot, getShotHistory, getWorkflow, scanForDevices, setMachineProfile, setMachineState, setSharedSetting, tareScale, updateProfile, updateProfileMetadata, updateWorkflow } from '../../api/decaid/client'
 import { displayBrightness } from '../settings/displayBrightness'
 import { workflowPatchForSavedActiveProfile, workflowValuesForProfile } from '../../api/decaid/profileWorkflow'
 import { createMachineReadinessTracker } from '../../api/decaid/readiness'
@@ -27,14 +28,14 @@ import type { AvailableScale, BrewProfile, BrewingScreenModel, DataConnection, E
 import { brewingFixture, demoLiveBrewFixture } from '../../fixtures/brewingFixture'
 import { scaleFixtureForKey } from '../../fixtures/scaleFixtures'
 import { cleaningRestorePatch, isCleaningSequenceRun, prepareCleaningProfileForEspressoStart, profileForCleaningShortcut } from '../cleaning/cleaningSequence'
+import { bootCleaningRestore, clearCleaningRestore, saveCleaningRestore } from '../cleaning/cleaningRestoreStore.ts'
 import { observePostShotWeight, reconciledShotPoints, reconciledShotYield, withSettledLiveYield, type YieldFinalizationState } from '../history/shotYieldFinalization'
 import { LAST_SELECTED_PROFILE_LOCAL_KEY, LAST_SELECTED_PROFILE_SHARED_KEY, normalizeRememberedProfileId, resolveRememberedProfileId } from '../profiles/profileSelectionPersistence'
 import { profileAuthorForAccount } from '../profiles/profileAuthor'
 import { assertMatchingProfileReadback, assertVerifiedProfileRecord, ProfileSaveVerificationError } from '../profiles/profileSaveVerification'
-import { rinseWorkflowPatchFromMachineSettings } from './flushSettings'
 import { isSuccessfulEspressoCompletion, shouldPlayCompletionCue } from './completionCue'
 import { DEMO_BREW_TICK_MS, demoBrewForProfile, demoBrewPointsAtElapsed, demoPullIsEnabled, isConnectedMockDe1, type DemoBrewDefinition } from './demoBrew'
-import { advanceShotTimeline, appendLiveShotSample, beginSkipTransition, isEspressoMonitoringSnapshot, observeSkipTransition, shouldAutoTareAtShotStart, type SkipTransition } from './liveShotState'
+import { advanceShotTimeline, appendLiveShotSample, beginSkipTransition, canDisplaceLiveBrew, displaceLiveBrew, isEspressoMonitoringSnapshot, observeSkipTransition, shouldAutoTareAtShotStart, type LiveHoldUtilitySource, type SkipTransition } from './liveShotState'
 import { createStopObservation, requestMachineStop } from './stopRequest'
 import { createBackgroundScaleSearch } from './backgroundScaleSearch'
 import { observeTareShotState, requestGuardedScaleTare, scaleTareBlocked, type ScaleTareState } from './scaleTareSafety'
@@ -197,28 +198,12 @@ export function useBrewingData() {
   const [sleepPending, setSleepPending] = useState(false)
   const [sleepScreenActive, setSleepScreenActive] = useState(false)
   const [machineActionError, setMachineActionError] = useState<string | null>(null)
-  useEffect(() => {
-    if (connection !== 'connected' || scale.status !== 'connected') return
-    let cancelled = false
-    const enableWeightStopping = async () => {
-      try {
-        const current = await getSettings()
-        const patch = hotWaterWeightStoppingPatch(current)
-        if (!cancelled && Object.keys(patch).length) {
-          await updateSettings(patch)
-        }
-      } catch {
-        if (!cancelled) setMachineActionError(t('brew.data.error.weightStoppingFailed'))
-      }
-    }
-    void enableWeightStopping()
-    return () => { cancelled = true }
-  }, [connection, scale.status, scale.id])
+  // Decaid's stopHotWaterAtWeight is the user's choice (default on); the skin no longer forces it on scale connect.
   const [settingFeedback, setSettingFeedback] = useState<SettingFeedback | null>(null)
   const [settingFeedbackVisible, setSettingFeedbackVisible] = useState(false)
   const [previousShotStatus, setPreviousShotStatus] = useState<PreviousShotStatus>('loading')
   const [shotHistory, setShotHistory] = useState<PreviousShot[]>(() => brewingFixture.previousShot ? [{ ...brewingFixture.previousShot, id: 'fixture-latest' }] : [])
-  const [liveBrew, setLiveBrew] = useState<LiveBrewState>(localLiveBrewFixture ?? { active: false, visible: false, elapsedMs: 0, points: [] })
+  const [liveBrew, setLiveBrew] = useState<LiveBrewState>(localLiveBrewFixture ?? { active: false, visible: false, heldByUser: false, elapsedMs: 0, points: [] })
   const [utilityOperation, setUtilityOperation] = useState<LiveUtilityOperation | null>(null)
   const sleepRequestInFlight = useRef(false)
   const wakeScreenDismissed = useRef(false)
@@ -246,6 +231,7 @@ export function useBrewingData() {
   const latestTankVolume = useRef<number | null>(null)
   const machineNeedsWater = useRef(false)
   const machineConnectionRef = useRef<DataConnection>('connecting')
+  const latestMachineState = useRef<string | null>(null)
   const liveShotSession = useRef<LiveShotSession | null>(null)
   const demoBrewSession = useRef<DemoBrewSession | null>(null)
   const utilityOperationSession = useRef<UtilityOperationSession | null>(null)
@@ -293,7 +279,7 @@ export function useBrewingData() {
       targetYield: session.targetYield,
       points,
     }
-    setLiveBrew({ active: false, visible: true, startedAt: session.startedAt, kind: 'espresso', profileName: session.profileName, profileNameFallback: session.profileNameFallback, targetYield: session.targetYield, scaleWeight: finalWeight, elapsedMs: finalElapsedMs, points })
+    setLiveBrew({ active: false, visible: true, heldByUser: true, startedAt: session.startedAt, kind: 'espresso', profileName: session.profileName, profileNameFallback: session.profileNameFallback, targetYield: session.targetYield, scaleWeight: finalWeight, elapsedMs: finalElapsedMs, points })
     setModel((current) => ({ ...current, previousShot: completedShot }))
     setShotHistory((current) => [completedShot, ...current.filter((shot) => shot.id !== completedShot.id)])
     setPreviousShotStatus('fixture')
@@ -312,7 +298,7 @@ export function useBrewingData() {
       if (demoBrewSession.current !== session) return
       const elapsedMs = Math.min(session.durationMs, Date.now() - session.startedAt)
       const points = demoBrewPointsAtElapsed(session.points, elapsedMs)
-      setLiveBrew({ active: true, visible: true, startedAt: session.startedAt, kind: 'espresso', profileName: session.profileName, profileNameFallback: session.profileNameFallback, targetYield: session.targetYield, scaleWeight: points.at(-1)?.weight, elapsedMs, points })
+      setLiveBrew({ active: true, visible: true, heldByUser: false, startedAt: session.startedAt, kind: 'espresso', profileName: session.profileName, profileNameFallback: session.profileNameFallback, targetYield: session.targetYield, scaleWeight: points.at(-1)?.weight, elapsedMs, points })
       if (elapsedMs >= session.durationMs) finishDemoBrew(session, elapsedMs, true)
     }
     render()
@@ -422,24 +408,8 @@ export function useBrewingData() {
     let disposed = false
     const evidenceSource = getDecaidEndpoints().apiBase
     let completedSession: LiveShotSession | null = null
-    let hotWaterMachineState: string | undefined
+    // Read-only copy for the live hot-water target; nothing is written back without a user action.
     let hotWaterWorkflow: Awaited<ReturnType<typeof getWorkflow>> = {}
-    let hotWaterWorkflowLoaded = false
-    let hotWaterSyncPending = false
-    const reconcileHotWater = () => {
-      if (disposed || hotWaterSyncPending || !hotWaterWorkflowLoaded) return
-      hotWaterSyncPending = true
-      void hotWaterSettings.reconcile(hotWaterWorkflow, () => !disposed && machineConnectionRef.current === 'connected' && hotWaterMachineState === 'idle' && !liveShotSession.current && !cleaningRestoreWorkflow.current)
-        .then((workflow) => {
-          if (disposed || !workflow) return
-          hotWaterWorkflow = workflow
-          setModel((current) => withHotWaterReadback(applyWorkflow(current, workflow, profileRecords.current, favoriteAssignments.current, retainedAdHocProfileId.current)))
-        })
-        .catch(() => {
-          if (!disposed) showMachineActionError(t('brew.data.error.hotWaterSyncFailed'))
-        })
-        .finally(() => { hotWaterSyncPending = false })
-    }
     let timeToReadyEstimate: { deadline: number; receivedAt: number } | null = null
     let latestShotRefreshTimeout: number | null = null
     let preferredScaleId: string | null = null
@@ -467,6 +437,9 @@ export function useBrewingData() {
       timer => window.clearTimeout(timer),
       () => { if (!disposed) setUtilityOperation(null) },
     )
+    let transitionPreviousMachineState: string | null = null
+    let transitionNextMachineState = 'idle'
+    let transitionUtilitySource: LiveHoldUtilitySource = null
 
     const scheduleScaleWeightRender = (displayWeight: number, operationalWeight: number) => {
       pendingScaleRenderWeight = { display: displayWeight, operational: operationalWeight }
@@ -505,7 +478,6 @@ export function useBrewingData() {
         setScaleTareDisabled(scaleTareBlocked(tareSafety.current))
         pendingStopRequest.current?.evidence.disconnect()
         latestMachineTimestamp.current = undefined
-        hotWaterMachineState = undefined
         hotWaterSettings.disconnect()
         previousReadiness.current = null
         readinessTracker.current.reset()
@@ -541,6 +513,15 @@ export function useBrewingData() {
       return devices
     })
 
+    // Hands the persisted shot id to the live window ("TDS messen") - only while that window still shows
+    // THIS session's pull, so a newer pull can never be given an older shot's id or vice versa.
+    const settleLiveShot = (session: LiveShotSession, shot: ShotRecord | undefined) => {
+      const result = shot ? rawShotToDomain(shot) : undefined
+      setLiveBrew((current) => current.startedAt === session.startedAt && !current.active
+        ? { ...current, shotId: shot?.id, shotIdPending: false, tdsPercent: result?.tdsPercent, eyPercent: result?.eyPercent }
+        : current)
+    }
+
     const schedulePersistedShotRefresh = (session: LiveShotSession, attempt = 0) => {
       if (latestShotRefreshTimeout !== null) window.clearTimeout(latestShotRefreshTimeout)
       latestShotRefreshTimeout = window.setTimeout(() => {
@@ -567,8 +548,14 @@ export function useBrewingData() {
             setModel((current) => ({ ...current, previousShot: domainShot }))
             setShotHistory((current) => [domainShot, ...current.filter((candidate) => candidate.id !== domainShot.id && candidate.id !== `live:${session.startedAt}`)])
             setPreviousShotStatus('loaded')
+            settleLiveShot(session, shot)
           } else if (attempt < 2) schedulePersistedShotRefresh(session, attempt + 1)
-        }).catch(() => { if (!disposed && attempt < 2) schedulePersistedShotRefresh(session, attempt + 1) })
+          else settleLiveShot(session, undefined)
+        }).catch(() => {
+          if (disposed) return
+          if (attempt < 2) schedulePersistedShotRefresh(session, attempt + 1)
+          else settleLiveShot(session, undefined)
+        })
       }, 800 * (attempt + 1))
     }
 
@@ -592,7 +579,12 @@ export function useBrewingData() {
       schedulePersistedShotRefresh(pending.session)
     }
 
-    const completeLiveShot = (interrupted = false) => {
+    const completeLiveShot = (
+      interrupted = false,
+      previousMachineState = transitionPreviousMachineState,
+      nextMachineState = transitionNextMachineState,
+      utilitySource: LiveHoldUtilitySource = transitionUtilitySource,
+    ) => {
       const session = liveShotSession.current
       if (!session) return
       completedSession = session
@@ -606,7 +598,8 @@ export function useBrewingData() {
       const elapsedMs = points.at(-1)?.elapsedMs ?? 0
       if (session.kind === 'cleaning') {
         if (shouldPlayCompletionCue({ kind: session.kind, interrupted, elapsedMs, hasExtraction: false })) void playCompletionSound()
-        setLiveBrew({ active: false, visible: false, startedAt: session.startedAt, kind: 'cleaning', profileName: session.profileName, profileNameFallback: session.profileNameFallback, elapsedMs, points })
+        const completedCleaning: LiveBrewState = { active: false, visible: true, heldByUser: false, startedAt: session.startedAt, kind: 'cleaning', profileName: session.profileName, profileNameFallback: session.profileNameFallback, elapsedMs, points }
+        setLiveBrew(displaceLiveBrew(completedCleaning, previousMachineState, nextMachineState, utilitySource))
         pendingCleaningSequence.current = null
         setCleaningPreparedProfileId(null)
         const restorePatch = cleaningRestoreWorkflow.current
@@ -614,6 +607,7 @@ export function useBrewingData() {
           Promise.resolve().then(async () => {
             if (restorePatch.profile) await setMachineProfile(restorePatch.profile)
             const workflow = await updateWorkflow(restorePatch)
+            void clearCleaningRestore()
             if (disposed) return
             cleaningRestoreWorkflow.current = null
             setModel((current) => applyWorkflow(current, workflow, profileRecords.current, favoriteAssignments.current, retainedAdHocProfileId.current))
@@ -624,7 +618,8 @@ export function useBrewingData() {
         return
       }
       if (points.length === 0) {
-        setLiveBrew({ active: false, visible: false, startedAt: session.startedAt, kind: 'espresso', profileName: session.profileName, profileNameFallback: session.profileNameFallback, targetYield: session.targetYield, elapsedMs: 0, points })
+        const emptyShot: LiveBrewState = { active: false, visible: true, heldByUser: false, startedAt: session.startedAt, kind: 'espresso', profileName: session.profileName, profileNameFallback: session.profileNameFallback, targetYield: session.targetYield, elapsedMs: 0, points }
+        setLiveBrew(displaceLiveBrew(emptyShot, previousMachineState, nextMachineState, utilitySource))
         return
       }
       const finalWeight = liveShotYield(connectedScale.current ? latestScaleSnapshot.current.weight : undefined, points)
@@ -632,10 +627,13 @@ export function useBrewingData() {
         points = points.map((point, index) => index === points.length - 1 ? { ...point, weight: finalWeight } : point)
       }
       session.points = points
-      setLiveBrew({ active: false, visible: true, startedAt: session.startedAt, kind: 'espresso', profileName: session.profileName, profileNameFallback: session.profileNameFallback, targetYield: session.targetYield, scaleWeight: finalWeight, elapsedMs, points, profileSteps: session.profileSteps, stageEvidence: [...session.stageEvidence], telemetryStartedAt: session.telemetryStartedAt, stopReason: session.stopReason })
-
       const hasExtraction = points.some((point) => (point.pressure ?? 0) > 0.5 || (point.flow ?? 0) > 0.1)
-      if (!isSuccessfulEspressoCompletion(elapsedMs, hasExtraction)) return
+      const successful = isSuccessfulEspressoCompletion(elapsedMs, hasExtraction)
+      const completedShot: LiveBrewState = { active: false, visible: true, heldByUser: successful, startedAt: session.startedAt, kind: 'espresso', profileName: session.profileName, profileNameFallback: session.profileNameFallback, targetYield: session.targetYield, scaleWeight: finalWeight, scaleConnectedAtCompletion: connectedScale.current, elapsedMs, points, profileSteps: session.profileSteps, stageEvidence: [...session.stageEvidence], telemetryStartedAt: session.telemetryStartedAt, stopReason: session.stopReason }
+      setLiveBrew(successful ? displaceLiveBrew(completedShot, previousMachineState, nextMachineState, utilitySource) : completedShot)
+
+      if (!successful) return
+      setLiveBrew((current) => current.startedAt === session.startedAt && !current.active ? { ...current, shotIdPending: true } : current)
       if (shouldPlayCompletionCue({ kind: session.kind, interrupted, elapsedMs, hasExtraction })) void playCompletionSound()
       const localShot = {
         profileSteps: session.profileSteps,
@@ -703,23 +701,17 @@ export function useBrewingData() {
     const shotHistoryRequest = getShotHistory()
       .then((history) => ({ history, failed: false }))
       .catch(() => ({ history: null, failed: true }))
-    const machineSettingsRequest = getMachineSettings().catch(() => null)
 
-    Promise.all([getWorkflow(), machineSettingsRequest, getProfiles(), getFavoriteAssignments().catch(() => null), latestShotRequest, shotHistoryRequest])
-      .then(async ([initialWorkflow, machineSettings, records, assignments, latestShot, historyResult]) => {
+    Promise.all([getWorkflow(), getProfiles(), getFavoriteAssignments().catch(() => null), latestShotRequest, shotHistoryRequest])
+      .then(([initialWorkflow, records, assignments, latestShot, historyResult]) => {
         if (disposed) return
         profileRecords.current = records
         favoriteAssignments.current = assignments
-        let workflow = rememberFlushDuration(initialWorkflow)
-        const rinsePatch = machineSettings && rinseWorkflowPatchFromMachineSettings(workflow, machineSettings)
-        if (rinsePatch) {
-          try {
-            workflow = rememberFlushDuration(await updateWorkflow(rinsePatch))
-            if (disposed) return
-          } catch {
-            workflow = initialWorkflow
-          }
-        }
+        // The workflow's rinseData is what Decaid uploads to the machine; booting the skin does not rewrite it.
+        const workflow = rememberFlushDuration(initialWorkflow)
+        // The machine's workflow is the source of truth on boot. Re-applying the remembered
+        // profile here silently replaced profiles and target weights chosen elsewhere (Decaid,
+        // another skin, REST), so the skin only adopts what the workflow already holds.
         const domainProfiles = profileRecordsToDomain(records, workflow, fixtureProfiles)
         const slots = resolveFavoriteProfileSlots(domainProfiles, assignments)
         const activeProfile = activeProfileForWorkflow(domainProfiles, records, workflow)
@@ -738,8 +730,6 @@ export function useBrewingData() {
         setShotHistory(reconciledHistory)
         setModel((current) => ({ ...withHotWaterReadback(applyWorkflow(current, workflow, records, assignments, retainedAdHocProfileId.current)), previousShot: latestDomainShot }))
         hotWaterWorkflow = workflow
-        hotWaterWorkflowLoaded = true
-        reconcileHotWater()
         setPreviousShotStatus(latestShot.failed && historyResult.failed ? 'error' : reconciledHistory.length ? 'loaded' : 'empty')
         setConnection('connected')
       })
@@ -767,13 +757,12 @@ export function useBrewingData() {
           previousShot: fixtureShot,
         }))
       })
+      .finally(() => { if (!disposed) void bootCleaningRestore({ getWorkflow, updateWorkflow, setMachineProfile, onRestoreReady: (patch) => { cleaningRestoreWorkflow.current = patch }, onRestored: (restoredWorkflow) => { cleaningRestoreWorkflow.current = null; if (!disposed) setModel((current) => applyWorkflow(current, restoredWorkflow, profileRecords.current, favoriteAssignments.current, retainedAdHocProfileId.current)) } }) })
 
     const shotSettings = subscribe<HotWaterShotSettings>('/machine/shotSettings', (frame) => {
       if (disposed) return
-      if (hotWaterSettings.observe(frame)) {
-        setModel(withHotWaterReadback)
-        reconcileHotWater()
-      }
+      // Display what the machine reports; hot-water targets are only written on a user edit.
+      if (hotWaterSettings.observe(frame)) setModel(withHotWaterReadback)
     }, (connected) => {
       if (!connected) hotWaterSettings.disconnect()
     })
@@ -807,11 +796,13 @@ export function useBrewingData() {
       pendingStopRequest.current?.evidence.observe(snapshot, liveShotSession.current)
       if (snapshot.timestamp && Number.isFinite(Date.parse(snapshot.timestamp)) && (!latestMachineTimestamp.current || Date.parse(snapshot.timestamp) > Date.parse(latestMachineTimestamp.current))) latestMachineTimestamp.current = snapshot.timestamp
       const machineState = (typeof snapshot.state === 'string' ? snapshot.state : snapshot.state?.state)?.toLowerCase()
-      const wasIdle = hotWaterMachineState === 'idle'
-      hotWaterMachineState = machineState
-      if (!wasIdle && machineState === 'idle') reconcileHotWater()
-      machineNeedsWater.current = machineState === 'needswater'
       const operationKind = operationKindForSnapshot(snapshot)
+      const previousMachineState = latestMachineState.current
+      latestMachineState.current = machineState ?? null
+      transitionPreviousMachineState = previousMachineState
+      transitionNextMachineState = machineState ?? 'unknown'
+      transitionUtilitySource = operationKind ? 'machine' : null
+      machineNeedsWater.current = machineState === 'needswater'
       if (operationKind) {
         utilityDismissal.cancel()
         const now = snapshotTime(snapshot.timestamp)
@@ -826,7 +817,7 @@ export function useBrewingData() {
             weightGrams: operationKind === 'hotWater' && connectedScale.current ? 0 : undefined,
           }
           utilityOperationSession.current = session
-          setLiveBrew((current) => current.active ? current : { ...current, visible: false })
+          setLiveBrew((current) => current.active || !machineState ? current : displaceLiveBrew(current, previousMachineState, machineState, 'machine'))
         } else {
           const outputWasAlreadyRunning = session.startedAt !== undefined
           session.startedAt = utilityTimerStartedAt(operationKind, session.startedAt, snapshot.state, now)
@@ -919,7 +910,8 @@ export function useBrewingData() {
           })
           if (appended) session.lastSampleReceivedAt = Date.now()
         }
-        setLiveBrew({ active: true, visible: true, startedAt: session.startedAt, kind: session.kind, profileName: session.profileName, profileNameFallback: session.profileNameFallback, targetYield: session.targetYield, scaleWeight: session.kind === 'espresso' ? normalizedLiveScaleWeight(latestScaleSnapshot.current.weight) : undefined, elapsedMs, points: [...session.points], profileSteps: session.profileSteps, stageEvidence: [...session.stageEvidence], telemetryStartedAt: session.telemetryStartedAt, stopReason: session.stopReason })
+        const nextLiveBrew: LiveBrewState = { active: true, visible: true, heldByUser: false, startedAt: session.startedAt, kind: session.kind, profileName: session.profileName, profileNameFallback: session.profileNameFallback, targetYield: session.targetYield, scaleWeight: session.kind === 'espresso' ? normalizedLiveScaleWeight(latestScaleSnapshot.current.weight) : undefined, elapsedMs, points: [...session.points], profileSteps: session.profileSteps, stageEvidence: [...session.stageEvidence], telemetryStartedAt: session.telemetryStartedAt, stopReason: session.stopReason }
+        setLiveBrew((current) => !machineState || canDisplaceLiveBrew(current.heldByUser, previousMachineState, machineState, null) ? nextLiveBrew : current)
       } else if (liveShotSession.current) {
         completeLiveShot()
       }
@@ -952,6 +944,11 @@ export function useBrewingData() {
         previousReadiness.current = null
         readinessTracker.current.reset()
         brewSkipTransition.current = null
+        const previousMachineState = latestMachineState.current
+        latestMachineState.current = 'disconnected'
+        transitionPreviousMachineState = previousMachineState
+        transitionNextMachineState = 'disconnected'
+        transitionUtilitySource = null
         completeLiveShot(true)
         utilityOperationSession.current = null
         utilityDismissal.cancel()
@@ -1019,7 +1016,7 @@ export function useBrewingData() {
       const levelPercent = Math.max(0, Math.min(100, sensorLevel / WATER_TANK_SENSOR_FULL_MM * 100))
       const tankState = waterTankLevelState(volume, machineNeedsWater.current, currentWaterThresholds())
       latestTankVolume.current = volume
-      setModel(current => withHomeTankDisplay(current, String(volume), levelPercent, tankState))
+      setModel(current => withHomeTankDisplay(current, formatDecimal(volume), levelPercent, tankState))
     }, () => undefined)
 
     const timeToReady = subscribe<TimeToReadyFrame>('/plugins/time-to-ready.reaplugin/timeToReady', (frame) => {
@@ -1052,11 +1049,8 @@ export function useBrewingData() {
 
     const refreshWorkflow = window.setInterval(() => {
       getWorkflow().then((workflow) => {
-        if (disposed) return
-        hotWaterWorkflow = workflow
-        hotWaterWorkflowLoaded = true
-        reconcileHotWater()
         if (disposed || liveShotSession.current || (workflow.profile?.beverage_type?.toLowerCase() === 'cleaning' && cleaningRestoreWorkflow.current)) return
+        hotWaterWorkflow = workflow
         setModel((current) => withHotWaterReadback(applyWorkflow(current, rememberFlushDuration(workflow), profileRecords.current, favoriteAssignments.current, retainedAdHocProfileId.current)))
       }).catch(() => undefined)
     }, 15000)
@@ -1225,7 +1219,7 @@ export function useBrewingData() {
     setCleaningPreparedProfileId(null)
     showMachineActionError(null)
     try {
-      if (!cleaningRestoreWorkflow.current) cleaningRestoreWorkflow.current = cleaningRestorePatch(await getWorkflow())
+      if (!cleaningRestoreWorkflow.current) void saveCleaningRestore(cleaningRestoreWorkflow.current = cleaningRestorePatch(await getWorkflow()))
       const selectionPatch = workflowValuesForProfile(record, profile).patch
       const executionProfile = profileForCleaningShortcut(selectionPatch.profile ?? record.profile)
       await prepareCleaningProfileForEspressoStart(executionProfile, {
@@ -1243,6 +1237,7 @@ export function useBrewingData() {
         try {
           if (restorePatch.profile) await setMachineProfile(restorePatch.profile)
           await updateWorkflow(restorePatch)
+          void clearCleaningRestore()
         } catch {
           // The original profile remains the desired recovery target in Decaid.
         }
@@ -1270,6 +1265,7 @@ export function useBrewingData() {
     try {
       if (restorePatch.profile) await setMachineProfile(restorePatch.profile)
       const workflow = await updateWorkflow(restorePatch)
+      void clearCleaningRestore()
       cleaningRestoreWorkflow.current = null
       pendingCleaningSequence.current = null
       setCleaningPreparedProfileId(null)
@@ -1492,6 +1488,8 @@ export function useBrewingData() {
         : profileAuthorForAccount(await getDecentAccountStatus().catch(() => null))
       const authoredProfile = { ...profile, author }
       const sourceRecord = sourceProfileId ? profileRecords.current.find((candidate) => candidate.id === sourceProfileId) : undefined
+      // Preserve the old title and execution data before saving can replace the source record.
+      const previousProfile = cloneJsonData(sourceRecord?.profile)
       const shouldOverwrite = overwriteSource && sourceRecord?.isDefault === false
       metadata = librarySaveMetadata(metadata, sourceRecord, shouldOverwrite, new Date().toISOString())
       if (overwriteSource && !shouldOverwrite) {
@@ -1549,6 +1547,7 @@ export function useBrewingData() {
       const verifiedRecord = await getProfile(savedRecord.id)
       assertMatchingProfileReadback(savedRecord, verifiedRecord)
       assertVerifiedProfileRecord(authoredProfile, metadata, expectedParentId, verifiedRecord)
+      meldeProfilGespeichert(sourceProfileId, previousProfile, verifiedRecord, shouldOverwrite)
       await rememberUpdatedReferences(verifiedRecord)
       const records = shouldOverwrite && sourceProfileId
         ? [...profileRecords.current.filter((candidate) => candidate.id !== sourceProfileId && candidate.id !== verifiedRecord.id), verifiedRecord]
@@ -1661,6 +1660,7 @@ export function useBrewingData() {
       storeLastSelectedProfileIdLocally(profileId)
       if (connection === 'connected') {
         try {
+          await bestaetigeManuelleProfilwahl()
           const workflow = await getWorkflow()
           setModel((current) => applyWorkflow(current, workflow, profileRecords.current, favoriteAssignments.current, retainedAdHocProfileId.current))
         } catch {
@@ -1691,7 +1691,7 @@ export function useBrewingData() {
       return false
     }
     try {
-      const workflow = await updateWorkflow(workflowValuesForProfile(record, profile).patch)
+      const workflow = await manuelleProfilwahl(workflowValuesForProfile(record, profile).patch)
       if (!isFavorite) retainedAdHocProfileId.current = profileId
       setModel((current) => applyWorkflow(current, workflow, profileRecords.current, favoriteAssignments.current, retainedAdHocProfileId.current))
       storeLastSelectedProfileIdLocally(profileId)
@@ -1781,7 +1781,7 @@ export function useBrewingData() {
 
   const settingsDisabled = connection !== 'connected' || settingFeedback?.status === 'saving'
   const demoPullEnabled = demoPullIsEnabled(connection, mockDe1Connected)
-  const dismissLiveBrew = () => setLiveBrew((current) => current.active ? current : { ...current, visible: false })
+  const dismissLiveBrew = () => setLiveBrew((current) => current.active ? current : displaceLiveBrew(current, latestMachineState.current, 'closed', null))
   const favoriteProfileIds = favoriteProfileSlots.filter((id): id is string => Boolean(id))
 
   return { model, allProfiles, favoriteProfileIds, favoriteProfileSlots, liveBrew, utilityOperation, previousShotStatus, shotHistory, loadHistoryShot, heatingSeconds, connection, machineConnection, demoPullEnabled, scale, availableScales, scaleConnectPendingId, scaleTarePending, scaleTareDisabled, brewStopPending, brewSkipPending, cleaningStartPending, cleaningPreparedProfileId, sleepPending, sleepScreenActive, machineActionError, settingFeedback: settingFeedbackVisible ? settingFeedback : null, settingsDisabled, toggleSleep, wakeMachine, stopEspresso, skipBrewStage, startDemoBrew, prepareCleaningSequence, cancelCleaningSequence, dismissLiveBrew, searchForScale, connectToScale, dismissScalePicker, tareConnectedScale: () => requestScaleTare(false), updateMachineSetting, updateProfileSetting, profileRecordForEditing, saveProfileDraft, selectProfile, setFavoriteProfileSlot, removeFavoriteProfile, profileCanBeDeleted, deleteSavedProfile }

@@ -15,6 +15,7 @@ import { InsightsHome } from './features/insights/InsightsHome'
 import { useShotInsights } from './features/insights/useShotInsights'
 import { defaultInsightsRoute, readInsightsRoute, writeInsightsRoute, type InsightsRoute } from './features/insights/insightsRoute'
 import { DecaidUpdatePrompt } from './features/updates/DecaidUpdatePrompt'
+import { NewCoffeeWizard } from './features/newCoffee/NewCoffeeWizard'
 import { SettingsScreen } from './features/settings/SettingsScreen'
 import { t, useLanguage } from './i18n/index.ts'
 import './styles/index.css'
@@ -25,11 +26,11 @@ import './features/machine/drinkUtilityCards.css'
 import './features/insights/insights.css'
 import './styles/homeAnimations.css'
 
-type AppPage = 'home' | 'profiles' | 'previous-pull' | 'profile-builder' | 'settings' | 'insights'
+type AppPage = 'home' | 'profiles' | 'previous-pull' | 'profile-builder' | 'settings' | 'insights' | 'new-coffee'
 
 const currentPage = (): AppPage => {
   const page = new URLSearchParams(window.location.search).get('page')
-  return page === 'profiles' || page === 'previous-pull' || page === 'profile-builder' || page === 'settings' || page === 'insights' ? page : 'home'
+  return page === 'profiles' || page === 'previous-pull' || page === 'profile-builder' || page === 'settings' || page === 'insights' || page === 'new-coffee' ? page : 'home'
 }
 
 const requestedProfileId = () => new URLSearchParams(window.location.search).get('profileId') ?? undefined
@@ -134,7 +135,8 @@ export default function App() {
   else if (page === 'settings' && !data.liveBrew.visible) screen = <SettingsScreen model={data.model} connection={data.connection} machineConnection={data.machineConnection} scale={data.scale} onClose={() => navigate('home')} />
   else if (page === 'profiles' && !data.liveBrew.visible) screen = <ProfilesPanel profiles={data.allProfiles} favoriteProfileSlots={data.favoriteProfileSlots} activeProfileId={data.model.activeProfileId} initialProfileId={profileId} onViewProfile={(id) => navigate('profiles', id)} editingEnabled profileEditMode={(selectedProfileId) => data.profileRecordForEditing(selectedProfileId)?.isDefault === false ? 'edit' : 'copy'} canDeleteProfile={data.profileCanBeDeleted} onDeleteProfile={async id => { await data.deleteSavedProfile(id); if (requestedProfileId() === id) { const url = new URL(window.location.href); url.searchParams.delete('profileId'); window.history.replaceState({ page: 'profiles' }, '', url); setPage(value => value + 1) } }} feedback={data.settingFeedback} onSelectProfile={async (selectedProfileId) => { const selected = await data.selectProfile(selectedProfileId); if (selected) navigate('home'); return selected }} onSetFavoriteSlot={data.setFavoriteProfileSlot} onRemoveFavorite={data.removeFavoriteProfile} onStartProfile={startProfileFromScratch} onImportProfile={editImportedProfile} onCheckVisualizer={checkVisualizerImport} onImportVisualizer={importFromVisualizer} onOpenSettings={() => navigate('settings')} onEditProfile={(selectedProfileId) => navigate('profile-builder', selectedProfileId)} onClose={() => navigate('home')} />
   else if ((page === 'insights' || page === 'previous-pull') && !data.liveBrew.visible && !data.sleepScreenActive) screen = <InsightsScreen data={insights} route={insightsRoute} navigate={navigateInsights} onClose={() => navigate('home')} />
-  else screen = <AppShell historyEntry={<InsightsHome data={insights} onOpen={openInsights} onLatest={openLatestInsight}/>} {...data} onSleep={data.toggleSleep} onWake={data.wakeMachine} onStopEspresso={data.stopEspresso} onSkipBrewStage={data.skipBrewStage} onStartDemoBrew={data.startDemoBrew} onPrepareCleaning={data.prepareCleaningSequence} onCancelCleaning={data.cancelCleaningSequence} onDismissLiveBrew={data.dismissLiveBrew} onSearchScale={data.searchForScale} onConnectScale={data.connectToScale} onDismissScalePicker={data.dismissScalePicker} onTareScale={data.tareConnectedScale} onUpdateMachineSetting={data.updateMachineSetting} onUpdateProfileSetting={data.updateProfileSetting} onSelectProfile={data.selectProfile} onOpenSettings={() => navigate('settings')} onManageProfiles={() => navigate('profiles')} onOpenPreviousShot={() => navigate('previous-pull')} />
+  else if (page === 'new-coffee' && !data.liveBrew.visible) screen = <NewCoffeeWizard allProfiles={data.allProfiles} favoriteProfileSlots={data.favoriteProfileSlots} onSetFavoriteSlot={data.setFavoriteProfileSlot} onClose={() => navigate('home')} />
+  else screen = <AppShell historyEntry={<InsightsHome data={insights} onOpen={openInsights} onLatest={openLatestInsight}/>} {...data} onSleep={data.toggleSleep} onWake={data.wakeMachine} onStopEspresso={data.stopEspresso} onSkipBrewStage={data.skipBrewStage} onStartDemoBrew={data.startDemoBrew} onPrepareCleaning={data.prepareCleaningSequence} onCancelCleaning={data.cancelCleaningSequence} onDismissLiveBrew={data.dismissLiveBrew} onSearchScale={data.searchForScale} onConnectScale={data.connectToScale} onDismissScalePicker={data.dismissScalePicker} onTareScale={data.tareConnectedScale} onUpdateMachineSetting={data.updateMachineSetting} onUpdateProfileSetting={data.updateProfileSetting} onSelectProfile={data.selectProfile} onOpenSettings={() => navigate('settings')} onManageProfiles={() => navigate('profiles')} onOpenNewCoffee={() => navigate('new-coffee')} onOpenPreviousShot={() => navigate('previous-pull')} />
 
   const immersiveUiDeferred = data.liveBrew.visible || Boolean(data.utilityOperation) || data.sleepScreenActive
   return <ValueAdjustmentProvider><InteractionSound /><FullscreenPrompt defer={immersiveUiDeferred} />{screen}<DecaidUpdatePrompt defer={immersiveUiDeferred} /></ValueAdjustmentProvider>

@@ -112,6 +112,14 @@ export class HistoryRepository {
     this.rawDetails.set(id, request)
     return request
   }
+  updateTdsResult(id: string, result: { tds: number; ey?: number }) {
+    const current = this.state.cache
+    const detail = current?.details[id]
+    if (!current || !detail) return
+    const cache = { ...current, records: current.records.map(record => record.id === id ? { ...record, tds: result.tds } : record), details: { ...current.details, [id]: { ...detail, tdsPercent: result.tds, eyPercent: result.ey } } }
+    this.update({ cache })
+    void this.persist(cache)
+  }
   // Migration v1: small, resumable batches. Keep only the duration, not 1,000 graphs.
   // The per-record marker also remembers genuinely missing data and survives releases.
   reconcileDurationBatch(canContinue: () => boolean = () => true): Promise<boolean> {
@@ -169,16 +177,16 @@ export class HistoryRepository {
     })().finally(() => { this.durationBatch = null })
     return this.durationBatch
   }
-  detail(id: string) {
-    const inFlight = this.loadingDetails.get(id)
+  detail(id: string, refresh = false) {
+    const detailKey = `${id}:${refresh ? 'refresh' : 'cached'}`
+    const inFlight = this.loadingDetails.get(detailKey)
     if (inFlight) return inFlight
     const operation = (async () => {
       await this.load()
       const initial = this.state.cache
       const record = initial?.records.find(r => r.id === id)
       if (!initial || !record) throw new Error(t('common.error.shotOutsideCache', { count: formatNumber(HISTORY_LIMIT) }))
-      // Summaries are reconciled on entry/refresh. A cached detail shares that revision.
-      if (Object.prototype.hasOwnProperty.call(initial.details, id)) {
+      const readCached = async () => {
         const detail = this.reconcileDetail(initial.details[id], record.signature)
         if (detail !== initial.details[id]) {
           const cache = attachDetail(initial, id, record.signature, detail)
@@ -187,7 +195,16 @@ export class HistoryRepository {
         }
         return detail
       }
-      const raw = await this.readDetail(id)
+      // Summaries are reconciled on entry/refresh. A cached detail shares that revision.
+      const hasCachedDetail = Object.prototype.hasOwnProperty.call(initial.details, id)
+      if (hasCachedDetail && !refresh) return readCached()
+      let raw: ShotRecord
+      try {
+        raw = await this.readDetail(id)
+      } catch (error) {
+        if (hasCachedDetail) return readCached()
+        throw error
+      }
       const normalized = normalizeShot(raw, initial.timezone)
       if (!normalized) throw new Error(t('common.error.shotIdentity'))
       const detail = this.reconcileDetail(this.deps.toDetail(raw), normalized.signature)
@@ -199,8 +216,8 @@ export class HistoryRepository {
         await this.persist(cache)
       }
       return detail
-    })().finally(() => this.loadingDetails.delete(id))
-    this.loadingDetails.set(id, operation)
+    })().finally(() => this.loadingDetails.delete(detailKey))
+    this.loadingDetails.set(detailKey, operation)
     return operation
   }
 }

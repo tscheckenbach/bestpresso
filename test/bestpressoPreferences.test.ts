@@ -1,21 +1,60 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import test from 'node:test'
-import { DEFAULT_BESTPRESSO_PREFERENCES, normalizeBestpressoPreferences } from '../src/features/settings/bestpressoPreferences.ts'
+import { BESTPRESSO_PREFERENCES_KEY, DEFAULT_BESTPRESSO_PREFERENCES, migrateLegacyScreensaverBrightness, normalizeBestpressoPreferences } from '../src/features/settings/bestpressoPreferences.ts'
 
 test('Bestpresso preferences preserve the released defaults', () => {
   assert.deepEqual(normalizeBestpressoPreferences(undefined), DEFAULT_BESTPRESSO_PREFERENCES)
 })
 
-test('screensaver brightness defaults to 7 but preserves user choices across the full range', () => {
-  assert.equal(normalizeBestpressoPreferences({}).screensaverBrightness, 7)
+test('screensaver brightness defaults to 60 but preserves user choices across the full range', () => {
+  assert.equal(normalizeBestpressoPreferences({}).screensaverBrightness, 60)
   for (const value of [0, 3, 7, 45, 100]) {
     assert.equal(normalizeBestpressoPreferences({ screensaverBrightness: value }).screensaverBrightness, value)
   }
-  assert.equal(normalizeBestpressoPreferences({ screensaverBrightness: NaN }).screensaverBrightness, 7)
+  assert.equal(normalizeBestpressoPreferences({ screensaverBrightness: NaN }).screensaverBrightness, 60)
   assert.equal(normalizeBestpressoPreferences({ screensaverBrightness: 120 }).screensaverBrightness, 100)
   const source = readFileSync(new URL('../src/features/brew/useBrewingData.ts', import.meta.url), 'utf8')
   assert.match(source, /displayBrightness.dim\(readBestpressoPreferences\(\).screensaverBrightness\)/)
+})
+
+function fakeStorage(initial: Record<string, string> = {}) {
+  const map = new Map(Object.entries(initial))
+  return { map, getItem: (key: string) => map.get(key) ?? null, setItem: (key: string, value: string) => { map.set(key, value) } }
+}
+const MIGRATION_KEY = 'bestpresso.brightness-migration.v1'
+
+test('a stored screensaver brightness of 7 is migrated to 60 exactly once', () => {
+  const storage = fakeStorage({ [BESTPRESSO_PREFERENCES_KEY]: JSON.stringify({ theme: 'light', screensaverBrightness: 7, grinderOffset: 3 }) })
+  migrateLegacyScreensaverBrightness(storage)
+  assert.deepEqual(JSON.parse(storage.map.get(BESTPRESSO_PREFERENCES_KEY)!), { theme: 'light', screensaverBrightness: 60, grinderOffset: 3 })
+  assert.equal(storage.map.get(MIGRATION_KEY), '1')
+  // Afterwards 7 is a deliberate choice again and must survive later starts.
+  storage.map.set(BESTPRESSO_PREFERENCES_KEY, JSON.stringify({ screensaverBrightness: 7 }))
+  migrateLegacyScreensaverBrightness(storage)
+  assert.equal(JSON.parse(storage.map.get(BESTPRESSO_PREFERENCES_KEY)!).screensaverBrightness, 7)
+})
+
+test('the brightness migration leaves deliberate values, missing and broken preferences alone', () => {
+  for (const value of [0, 6, 8, 45, 100]) {
+    const storage = fakeStorage({ [BESTPRESSO_PREFERENCES_KEY]: JSON.stringify({ screensaverBrightness: value }) })
+    migrateLegacyScreensaverBrightness(storage)
+    assert.equal(JSON.parse(storage.map.get(BESTPRESSO_PREFERENCES_KEY)!).screensaverBrightness, value)
+    assert.equal(storage.map.get(MIGRATION_KEY), '1')
+  }
+  const empty = fakeStorage()
+  migrateLegacyScreensaverBrightness(empty)
+  assert.equal(empty.map.has(BESTPRESSO_PREFERENCES_KEY), false)
+  assert.equal(empty.map.get(MIGRATION_KEY), '1')
+  const broken = fakeStorage({ [BESTPRESSO_PREFERENCES_KEY]: '{invalid json' })
+  assert.doesNotThrow(() => migrateLegacyScreensaverBrightness(broken))
+  assert.equal(broken.map.get(BESTPRESSO_PREFERENCES_KEY), '{invalid json')
+})
+
+test('the migration runs at boot before the preferences are applied', () => {
+  const main = readFileSync(new URL('../src/main.tsx', import.meta.url), 'utf8')
+  assert.ok(main.indexOf('migrateLegacyScreensaverBrightness()') > 0)
+  assert.ok(main.indexOf('migrateLegacyScreensaverBrightness()') < main.indexOf('applyBestpressoPreferences()'))
 })
 
 test('screensaver screen-off delay defaults to disabled, clamps to the hour and rounds', () => {
@@ -33,15 +72,17 @@ test('water warning preferences remain ordered and within the reservoir control 
   assert.deepEqual(normalizeBestpressoPreferences({ waterCriticalLevelMl: 500, waterWarningLevelMl: 100 }), {
     theme: 'dark',
     completionSoundEnabled: true,
-    animationsEnabled: true,
+    animationsEnabled: false,
     waterCriticalLevelMl: 500,
     waterWarningLevelMl: 501,
     chartLineWeight: 'fine',
     temperatureUnit: 'C',
     clockFormat: 'device',
-    screensaverBrightness: 7,
+    screensaverBrightness: 60,
     screensaverScreenOffDelaySeconds: 0,
     language: 'auto',
+    brewingChartMode: 'simple',
+    grinderOffset: 5,
   })
   const maximum = normalizeBestpressoPreferences({ waterCriticalLevelMl: 9_000, waterWarningLevelMl: 9_000 })
   assert.equal(maximum.waterCriticalLevelMl, 1_999)
@@ -77,7 +118,8 @@ test('unified settings use Decaid domains instead of delegating to a second sett
   assert.match(client, /getMachineSettings = \(\) => getJson<DecaidMachineSettings>\('\/machine\/settings', 20000\)/)
   assert.doesNotMatch(screen, /label="Stop using scale"/)
   const brewing = readFileSync(new URL('../src/features/brew/useBrewingData.ts', import.meta.url), 'utf8')
-  assert.match(brewing, /const patch = hotWaterWeightStoppingPatch\(current\)/)
+  // Tablet fork: connecting a scale no longer rewrites Decaid's stopHotWaterAtWeight (see tabletSafety.test.ts).
+  assert.doesNotMatch(brewing, /hotWaterWeightStoppingPatch|updateSettings\(/)
   assert.match(screen, /scalePowerMode/)
   assert.match(screen, /sleepTimeoutMinutes/)
   assert.match(screen, /automaticUpdateCheck/)
@@ -105,4 +147,17 @@ test('immediate settings actions preserve unrelated unsaved drafts', () => {
   assert.match(state, /enablePlugin\(id, next\), refreshPlugins/)
   assert.match(state, /createWakeSchedule\(schedule\), refreshPresence/)
   assert.match(state, /presence: \{\s*\.\.\.current\.presence,\s*schedules: presence\.schedules/s)
+})
+
+test('EG-1 grinder offset defaults to 5.0 and is normalized to one tick', () => {
+  assert.equal(normalizeBestpressoPreferences(undefined).grinderOffset, 5)
+  assert.equal(normalizeBestpressoPreferences({ grinderOffset: 4.46 }).grinderOffset, 4.5)
+  assert.equal(normalizeBestpressoPreferences({ grinderOffset: 'x' }).grinderOffset, 5)
+})
+
+test('brewing control chart mode defaults safely and preserves only supported values', () => {
+  assert.equal(normalizeBestpressoPreferences(undefined).brewingChartMode, 'simple')
+  assert.equal(normalizeBestpressoPreferences({ brewingChartMode: 'pro' }).brewingChartMode, 'pro')
+  assert.equal(normalizeBestpressoPreferences({ brewingChartMode: 'simple' }).brewingChartMode, 'simple')
+  assert.equal(normalizeBestpressoPreferences({ brewingChartMode: 'expert' as never }).brewingChartMode, 'simple')
 })

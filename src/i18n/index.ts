@@ -64,6 +64,7 @@ export function setActiveLanguage(language: Language, languages: readonly string
   const changed = language !== active || locale !== activeLocale
   active = language
   activeLocale = locale
+  decimalSeparatorCache = undefined
   if (typeof document !== 'undefined') {
     document.documentElement.lang = language
     document.documentElement.dir = languageRegistry[language].direction
@@ -123,12 +124,17 @@ export function plural<Key extends PluralKey>(key: Key, count: number, ...[param
 }
 
 /** Decimal separator of the active locale: "," for de-DE, "." for en and de-CH. */
+let decimalSeparatorCache: string | undefined
 export function decimalSeparator() {
+  if (decimalSeparatorCache !== undefined) return decimalSeparatorCache
+  let separator = '.'
   try {
-    return new Intl.NumberFormat(activeLocale).formatToParts(1.5).find(part => part.type === 'decimal')?.value ?? '.'
+    separator = new Intl.NumberFormat(activeLocale).formatToParts(1.5).find(part => part.type === 'decimal')?.value ?? '.'
   } catch {
-    return '.'
+    separator = '.'
   }
+  decimalSeparatorCache = separator
+  return separator
 }
 
 /**
@@ -184,9 +190,9 @@ export function parseLocalizedNumber(text: string, locale = activeLocale) {
   return Number.isFinite(value) ? value : Number.NaN
 }
 
+/** Localised date/time formatter for the active language (month and weekday names follow it). */
 const dateFormatters = new Map<string, Intl.DateTimeFormat>()
 
-/** Localised date/time formatter for the active language (month and weekday names follow it). */
 export function dateFormatter(options: Intl.DateTimeFormatOptions) {
   // Leave implicit device timezones uncached so Android timezone changes remain visible.
   if (!options.timeZone) return new Intl.DateTimeFormat(activeLocale, options)

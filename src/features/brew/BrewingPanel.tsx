@@ -1,16 +1,23 @@
 import { memo, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { CSSProperties, KeyboardEvent, PointerEvent } from 'react'
-import { t, useLanguage } from '../../i18n/index.ts'
+import { localizeDecimalText, t, useLanguage } from '../../i18n/index.ts'
 import { Metric } from '../../components/Metric/Metric'
+import type { MetricEdit } from '../../components/Metric/Metric'
 import type { BrewProfile, EditableProfileSetting } from '../../domain/brewing'
+import { formatGrinderSetting, parseGrinderSetting, ringToWeber, weberToRing } from '../../domain/grinder.ts'
 import { formatTemperatureValue, temperatureBoundToDisplay, temperatureFromDisplay, temperatureStepToDisplay, temperatureUnitLabel } from '../../domain/temperature'
 import type { FixedValueSuggestion } from '../../domain/valueAdjustments'
 import { VALUE_ADJUSTMENTS } from '../../domain/valueAdjustments'
 import { doseToYieldRatio } from './brewRatio'
 import { DEMO_PROFILE_LONG_PRESS_MS } from './demoBrew'
+import { grinderReadout } from './grinderReadout.ts'
 import { ProfileTargetChart } from './ProfileTargetChart'
 import { createFramePublisher, profileCardMotion, profileCardPosition, projectedProfileSteps, wrappedProfileOffset } from './profileCarouselMotion'
 import { useBestpressoPreferences } from '../settings/bestpressoPreferences'
+import { WorkflowOnlyBadge } from './WorkflowOnlyBadge.tsx'
+
+/** Ring presets on the EG-1 that make sense for espresso; the Weber tab shows the same points offset. */
+const GRIND_RING_PRESETS = [0.8, 0.9, 1.0, 1.1, 1.2]
 
 interface CarouselDrag {
   pointerId: number
@@ -52,6 +59,56 @@ function BrewingPanelComponent({ profiles, activeProfileId, settingsDisabled, de
     { label: t('brew.panel.doseSuggestion.lungo'), detail: '1:3', value: effectiveDose * 3 },
     { label: t('brew.panel.doseSuggestion.lungoPlus'), detail: '1:4', value: effectiveDose * 4 },
   ]
+
+  // EG-1: the ruler edits Weber-from-burr-lock by default, with a Ring tab for the raw scale
+  // reading. `activeProfile.grindSetting` (and onUpdateProfile) always stay in ring units;
+  // `linkedOffset` on each variant carries the current value across tabs (see
+  // linkedVariantValue in valueAdjustmentGestures.ts).
+  const grinderOffset = preferences.grinderOffset
+  const grindDefinition = VALUE_ADJUSTMENTS.grindSetting
+  const grindRing = parseGrinderSetting(activeProfile.grindSetting) ?? 0
+  const grindReadout = grinderReadout(activeProfile.grindSetting, grinderOffset)
+  const grindEdit: MetricEdit = {
+    title: grindDefinition.title,
+    min: grindDefinition.min + grinderOffset,
+    max: grindDefinition.max + grinderOffset,
+    step: grindDefinition.step,
+    mode: grindDefinition.mode,
+    suggestionKey: 'grindSetting',
+    presets: GRIND_RING_PRESETS.map((ring) => ringToWeber(ring, grinderOffset)),
+    disabled: settingsDisabled,
+    // The ring scale is what the readout shows large (owner 19.09.2026), so the ruler opens on it.
+    selectedVariantId: 'ring',
+    variants: [
+      {
+        id: 'weber',
+        label: t('brew.grinder.variant.weber'),
+        value: ringToWeber(grindRing, grinderOffset),
+        min: grindDefinition.min + grinderOffset,
+        max: grindDefinition.max + grinderOffset,
+        step: grindDefinition.step,
+        mode: grindDefinition.mode,
+        suggestionKey: 'grindSetting',
+        presets: GRIND_RING_PRESETS.map((ring) => ringToWeber(ring, grinderOffset)),
+        linkedOffset: grinderOffset,
+        valueHint: (value) => t('brew.grinder.hint.ring', { value: localizeDecimalText(formatGrinderSetting(weberToRing(value, grinderOffset))) }),
+      },
+      {
+        id: 'ring',
+        label: t('brew.grinder.variant.ring'),
+        value: grindRing,
+        min: grindDefinition.min,
+        max: grindDefinition.max,
+        step: grindDefinition.step,
+        mode: grindDefinition.mode,
+        suggestionKey: 'settings:grinderRing',
+        presets: GRIND_RING_PRESETS,
+        linkedOffset: 0,
+        valueHint: (value) => t('brew.grinder.hint.weber', { value: localizeDecimalText(formatGrinderSetting(ringToWeber(value, grinderOffset))) }),
+      },
+    ],
+    onSave: (value, variantId) => onUpdateProfile(activeProfile.id, 'grindSetting', variantId === 'ring' ? value : weberToRing(value, grinderOffset)),
+  }
 
   const cancelDemoHold = () => {
     if (demoHold.current) window.clearTimeout(demoHold.current.timeout)
@@ -210,7 +267,7 @@ function BrewingPanelComponent({ profiles, activeProfileId, settingsDisabled, de
             ? t('brew.panel.profileAriaLabelSelected', { name: profile.name })
             : t('brew.panel.profileAriaLabel', { name: profile.name })
         return <button key={profile.id} className={`profile-card profile-card--free profile-card--${position}`} style={style} type="button" data-profile-id={profile.id} onClick={() => { if (suppressClick.current) { suppressClick.current = false; return } void selectIndex(index) }} aria-current={index === activeIndex ? 'true' : undefined} aria-label={profileAriaLabel}>
-          <h1>{profile.name}</h1>
+          <h1>{profile.name}<WorkflowOnlyBadge profileId={profile.id} /></h1>
           {graphVisible && <ProfileTargetChart profileName={profile.name} points={profile.targetPoints} />}
         </button>
       })}
@@ -218,7 +275,7 @@ function BrewingPanelComponent({ profiles, activeProfileId, settingsDisabled, de
     <button className="manage-profiles" type="button" onClick={onManageProfiles}>{t('brew.panel.seeAllProfiles')}</button>
     <div className="brew-metrics" aria-live="polite">
       <Metric metric={{ label: t('brew.panel.metricTemp'), value: formatTemperatureValue(activeProfile.temperature, temperatureUnit), unit: temperatureUnitLabel(temperatureUnit) }} edit={editProfileSetting('temperature')} />
-      <Metric metric={{ label: t('brew.metric.grindSize'), value: activeProfile.grindSetting }} edit={editProfileSetting('grindSetting')} />
+      <Metric metric={{ label: t('brew.metric.grindSize'), value: grindReadout.value, subtext: grindReadout.subtext }} edit={grindEdit} />
       <Metric metric={{ label: t('brew.metric.dose'), value: activeProfile.dose, unit: 'g' }} edit={editProfileSetting('dose')} />
       <Metric metric={{ label: t('brew.metric.yield'), value: activeProfile.targetYield, unit: Number.isFinite(Number(activeProfile.targetYield)) ? 'g' : undefined, subtext: ratio, subtextVariant: 'pill' }} reserveSubtext edit={editProfileSetting('targetYield', yieldValueHint, fixedYieldSuggestions)} />
     </div>

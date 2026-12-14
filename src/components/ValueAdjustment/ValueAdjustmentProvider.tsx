@@ -6,7 +6,7 @@ import { decimalSeparator, formatNumber, localizeDecimalText, t } from '../../i1
 import { NumericKeypad } from './NumericKeypad'
 import { ValueAdjustmentContext } from './ValueAdjustmentContext'
 import type { ValueAdjustmentMode, ValueAdjustmentRequest } from './ValueAdjustmentContext'
-import { appendNumericKey, gestureIncrement, maximumGesturePointers, normalizedAdjustmentValue as normalizedValue, normalizedNumericDraft, numericDraftRangeIssue, removeNumericKey } from './valueAdjustmentGestures'
+import { appendNumericKey, formatSuggestion, gestureIncrement, linkedVariantValue, maximumGesturePointers, normalizedAdjustmentValue as normalizedValue, normalizedNumericDraft, numericDraftRangeIssue, removeNumericKey } from './valueAdjustmentGestures'
 
 const SUGGESTION_STORAGE_KEY = 'bestpresso.value-adjustment-suggestions.v2'
 type SuggestionStore = Partial<Record<ValueAdjustmentRequest['suggestionKey'], number[]>>
@@ -15,10 +15,9 @@ type SuggestionStore = Partial<Record<ValueAdjustmentRequest['suggestionKey'], n
 // entry. displayNumber() converts only at render time, so the on-screen text uses the
 // active locale's decimal separator without touching the parseable value underneath.
 const formatValue = (value: number, mode: ValueAdjustmentMode) => mode === 'decimal' ? value.toFixed(1) : String(Math.round(value))
-const formatSuggestion = (value: number, mode: ValueAdjustmentMode) => mode === 'decimal' && !Number.isInteger(value) ? value.toFixed(1) : String(value)
 const displayNumber = (text: string) => text.endsWith('.') ? localizeDecimalText(text.slice(0, -1) || '0') + decimalSeparator() : localizeDecimalText(text)
 const displayValue = (value: number, mode: ValueAdjustmentMode) => displayNumber(formatValue(value, mode))
-const displaySuggestion = (value: number, mode: ValueAdjustmentMode) => displayNumber(formatSuggestion(value, mode))
+const displaySuggestion = (value: number, mode: ValueAdjustmentMode, suggestionKey?: ValueAdjustmentRequest['suggestionKey']) => displayNumber(formatSuggestion(value, mode, suggestionKey))
 
 const clampedValue = (value: number, request: ValueAdjustmentRequest) => Math.min(request.max, Math.max(request.min, value))
 
@@ -476,7 +475,11 @@ function ValueAdjustmentScreen({ request, onClose }: { request: ValueAdjustmentR
     if (!nextVariant) return
     if (activeVariantId) variantValues.current[activeVariantId] = normalizedValue(visualValueRef.current, activeRequest)
     const nextRequest = { ...request, ...nextVariant }
-    const nextValue = normalizedValue(variantValues.current[variantId] ?? nextVariant.value, nextRequest)
+    const activeOffset = activeVariant?.linkedOffset
+    const nextOffset = nextVariant.linkedOffset
+    const nextValue = activeOffset !== undefined && nextOffset !== undefined
+      ? normalizedValue(linkedVariantValue(visualValueRef.current, activeOffset, nextOffset), nextRequest)
+      : normalizedValue(variantValues.current[variantId] ?? nextVariant.value, nextRequest)
     stopAnimation()
     if (directEntryAnimation.current !== null) window.clearTimeout(directEntryAnimation.current)
     directEntryAnimation.current = null
@@ -531,11 +534,11 @@ function ValueAdjustmentScreen({ request, onClose }: { request: ValueAdjustmentR
     </section>
     {editingValue && <NumericKeypad disabled={Boolean(directInputError)} label={request.label} onDelete={deleteKeypadKey} onDismiss={() => { playKeypadFeedback(); commitDirectEntry() }} onKey={pressKeypadKey} />}
     {!editingValue && <footer className="value-adjuster__presets">
-      <div className="value-adjuster__preset-row" aria-label={t('shell.adjust.suggestionsAria', { label: request.label })}>{presets.map((preset) => <button key={preset} type="button" className={preset === value ? 'value-adjuster__preset value-adjuster__preset--active' : 'value-adjuster__preset'} onClick={() => selectPreset(preset)}>{displaySuggestion(preset, mode)}{activeRequest.unit && <small>{activeRequest.unit}</small>}</button>)}</div>
+      <div className="value-adjuster__preset-row" aria-label={t('shell.adjust.suggestionsAria', { label: request.label })}>{presets.map((preset) => <button key={preset} type="button" className={preset === value ? 'value-adjuster__preset value-adjuster__preset--active' : 'value-adjuster__preset'} onClick={() => selectPreset(preset)}>{displaySuggestion(preset, mode, activeRequest.suggestionKey)}{activeRequest.unit && <small>{activeRequest.unit}</small>}</button>)}</div>
       {activeRequest.fixedSuggestions && <div className="value-adjuster__preset-row value-adjuster__preset-row--fixed" aria-label={t('shell.adjust.typicalRatiosAria', { label: request.label })}>{activeRequest.fixedSuggestions.map((suggestion) => {
         const available = Number.isFinite(suggestion.value) && suggestion.value >= activeRequest.min && suggestion.value <= activeRequest.max
         const suggestionValue = available ? normalizedValue(suggestion.value, activeRequest) : suggestion.value
-        return <button key={suggestion.label} type="button" className={available && suggestionValue === value ? 'value-adjuster__fixed-preset value-adjuster__fixed-preset--active' : 'value-adjuster__fixed-preset'} disabled={!available} aria-label={`${suggestion.label}, ${displaySuggestion(suggestion.value, mode)}${activeRequest.unit ?? ''}, ${suggestion.detail}`} onClick={() => { fixedSelection.current = suggestionValue; prepareAudioFeedback(); animateToValue(suggestionValue) }}>{suggestion.label}</button>
+        return <button key={suggestion.label} type="button" className={available && suggestionValue === value ? 'value-adjuster__fixed-preset value-adjuster__fixed-preset--active' : 'value-adjuster__fixed-preset'} disabled={!available} aria-label={`${suggestion.label}, ${displaySuggestion(suggestion.value, mode, activeRequest.suggestionKey)}${activeRequest.unit ?? ''}, ${suggestion.detail}`} onClick={() => { fixedSelection.current = suggestionValue; prepareAudioFeedback(); animateToValue(suggestionValue) }}>{suggestion.label}</button>
       })}</div>}
     </footer>}
   </main>

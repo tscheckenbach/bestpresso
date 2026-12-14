@@ -10,6 +10,7 @@ import { useBestpressoPreferences } from '../settings/bestpressoPreferences'
 import { insightHourRange, insightPeriods } from './insightClock'
 import { TimeCoxcomb } from './TimeCoxcomb'
 import { historyStatus } from './historyStatus'
+import { historyTdsCell, historyTdsColumn } from './historyTdsView.tsx'
 
 const pct = (n: number, total: number) => total ? Math.round(n / total * 100) : 0
 const signed = (n: number) => `${n > 0 ? '+' : ''}${n}`
@@ -52,7 +53,7 @@ export function InsightsScreen({ data, route, navigate, onClose }: { data: ShotI
     if (!shotId) { if (scroll.current) scroll.current.scrollTop = savedScroll.current; return }
     let alive = true
     if (!cacheAvailable) return
-    repository.detail(shotId).then(shot => { if (alive) setDetail({ id: shotId, shot, error: null }) }).catch(() => {
+    repository.detail(shotId, true).then(shot => { if (alive) setDetail({ id: shotId, shot, error: null }) }).catch(() => {
       if (alive) setDetail({ id: shotId, shot: null, error: t('insights.detail.loadError') })
     })
     return () => { alive = false }
@@ -71,16 +72,16 @@ export function InsightsScreen({ data, route, navigate, onClose }: { data: ShotI
     { id: 'profile', label: t('insights.table.profile') },
     { id: 'dose', label: t('insights.table.dose') },
     { id: 'yield', label: t('insights.common.yield') },
-    { id: 'duration', label: t('insights.common.duration') },
+    { id: 'duration', label: t('insights.common.duration') }, historyTdsColumn(),
   ]
   const rows = (shots: HistoryRecord[]) => <div className="ins-table" role="table" aria-label={t('insights.table.ariaLabel')}>
     <div className="ins-table-head" role="row">{tableColumns.map(column => <span role="columnheader" key={column.id}>{column.label}</span>)}<span className="ins-sr" role="columnheader">{t('insights.table.analysis')}</span></div>
-    {shots.map(r => <button key={r.id} role="row" className="ins-shot" aria-label={t('insights.table.rowAriaLabel', { profile: historyProfileName(r), date: recordDate(r), time: timeLabel(r) })} onClick={() => openShot(r)}><span role="cell">{recordDate(r)}<small>{timeLabel(r)}</small></span><span role="cell">{historyProfileName(r)}</span><span role="cell">{r.dose !== null ? formatDecimal(r.dose, Number.isInteger(r.dose) ? 0 : 1) : '—'}{r.dose !== null && <small className="unit"> g</small>}</span><span role="cell">{r.yield !== null ? formatDecimal(r.yield, 1) : '—'}{r.yield !== null && <small className="unit"> g</small>}</span><span role="cell">{r.duration !== null ? formatDecimal(r.duration, Number.isInteger(r.duration) ? 0 : 1) : '—'}{r.duration !== null && <small className="unit"> s</small>}</span><span aria-hidden="true">↗</span></button>)}
+    {shots.map(r => <button key={r.id} role="row" className="ins-shot" aria-label={t('insights.table.rowAriaLabel', { profile: historyProfileName(r), date: recordDate(r), time: timeLabel(r) })} onClick={() => openShot(r)}><span role="cell">{recordDate(r)}<small>{timeLabel(r)}</small></span><span role="cell">{historyProfileName(r)}</span><span role="cell">{r.dose !== null ? formatDecimal(r.dose, Number.isInteger(r.dose) ? 0 : 1) : '—'}{r.dose !== null && <small className="unit"> g</small>}</span><span role="cell">{r.yield !== null ? formatDecimal(r.yield, 1) : '—'}{r.yield !== null && <small className="unit"> g</small>}</span><span role="cell">{r.duration !== null ? formatDecimal(r.duration, Number.isInteger(r.duration) ? 0 : 1) : '—'}{r.duration !== null && <small className="unit"> s</small>}</span>{historyTdsCell(r.tds)}<span aria-hidden="true">↗</span></button>)}
     {!shots.length && <p className="ins-empty">{!cache ? t('insights.table.emptyNoCache') : t('insights.table.emptyNoMatches')}</p>}
   </div>
   if (shotId) {
     const selected = detail?.id === shotId ? detail : null
-    return <div className="ins-theme ins-app ins-detail">{selected?.shot ? <><PreviousShotScreen key={shotId} layout="detail" shots={[selected.shot]} initialShot={selected.shot} status="loaded" onSelectShot={id => repository.detail(id)} onDismiss={() => patch({ shotId: null, section: 'history' }, true)}/>{data.status === 'offline' && <span className="ins-detail-banner">{t('insights.detail.offlineBanner')}</span>}</> : <div className="ins-detail-state"><h1>{records.find(r => r.id === shotId)?.profile ?? t('insights.detail.fallbackTitle')}</h1><p role="status">{selected?.error ?? (data.status === 'offline' && !cache ? t('insights.detail.connectToLoad') : t('insights.detail.loadingShot'))}</p>{selected?.error && <button onClick={() => { setDetail(null); setRetry(v => v + 1) }}>{t('insights.common.retry')}</button>}<button onClick={() => patch({ shotId: null, section: 'history' }, true)}>{t('insights.common.close')}</button></div>}</div>
+    return <div className="ins-theme ins-app ins-detail">{selected?.shot ? <><PreviousShotScreen key={shotId} layout="detail" shots={[selected.shot]} initialShot={selected.shot} status="loaded" onSelectShot={id => repository.detail(id)} onTdsSaved={(id, result) => repository.updateTdsResult(id, result)} onDismiss={() => patch({ shotId: null, section: 'history' }, true)}/>{data.status === 'offline' && <span className="ins-detail-banner">{t('insights.detail.offlineBanner')}</span>}</> : <div className="ins-detail-state"><h1>{records.find(r => r.id === shotId)?.profile ?? t('insights.detail.fallbackTitle')}</h1><p role="status">{selected?.error ?? (data.status === 'offline' && !cache ? t('insights.detail.connectToLoad') : t('insights.detail.loadingShot'))}</p>{selected?.error && <button onClick={() => { setDetail(null); setRetry(v => v + 1) }}>{t('insights.common.retry')}</button>}<button onClick={() => patch({ shotId: null, section: 'history' }, true)}>{t('insights.common.close')}</button></div>}</div>
   }
   const top = summary.profileCounts[0]
   const oldTop = top && before.profileCounts.find(p => p.key === top.key)

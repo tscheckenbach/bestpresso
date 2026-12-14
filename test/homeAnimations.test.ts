@@ -3,12 +3,14 @@ import test from 'node:test'
 import { readFileSync } from 'node:fs'
 import { normalizeBestpressoPreferences, applyBestpressoPreferences } from '../src/features/settings/bestpressoPreferences.ts'
 
-test('animations remain enabled for existing installations, and explicit opt-out survives normalization', () => {
-  for (const value of [undefined, {}, { animationsEnabled: null }, { animationsEnabled: 'false' }]) {
-    assert.equal(normalizeBestpressoPreferences(value).animationsEnabled, true)
+// Tablet fork: the WebView 91 device shipped without these animations since de.7, so the skin
+// keeps them off by default; switching them on in Settings is an explicit choice that survives.
+test('animations stay off by default on the tablet fork, and an explicit opt-in survives normalization', () => {
+  for (const value of [undefined, {}, { animationsEnabled: null }, { animationsEnabled: 'true' }]) {
+    assert.equal(normalizeBestpressoPreferences(value).animationsEnabled, false)
   }
-  const saved = JSON.parse(JSON.stringify(normalizeBestpressoPreferences({ animationsEnabled: false, theme: 'light' })))
-  assert.equal(normalizeBestpressoPreferences(saved).animationsEnabled, false)
+  const saved = JSON.parse(JSON.stringify(normalizeBestpressoPreferences({ animationsEnabled: true, theme: 'light' })))
+  assert.equal(normalizeBestpressoPreferences(saved).animationsEnabled, true)
   assert.equal(normalizeBestpressoPreferences(saved).theme, 'light')
 })
 

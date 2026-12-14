@@ -1,6 +1,7 @@
 import type { PaginatedShots, ShotRecord } from '../../api/decaid/types.ts'
 import type { PreviousShot } from '../../domain/brewing.ts'
 import { dateFormatter, formatDecimal, localizeDecimalText, t } from '../../i18n/index.ts'
+import { historyTdsFromShot, validHistoryTdsField } from './historyTds.ts'
 
 export const HISTORY_LIMIT = 1000
 export const HISTORY_PAGE_SIZE = 100
@@ -15,6 +16,7 @@ export interface HistoryRecord {
   profileNameMissing?: boolean
   id: string; timestamp: string; profile: string; profileKey: string; beverage: Beverage
   dose: number | null; yield: number | null; duration: number | null
+  tds?: number | null
   signature: string; date: string; weekday: number; hour: number; minute: number
   durationReconciled?: 1
 }
@@ -91,7 +93,7 @@ export function normalizeShot(shot: ShotRecord, timezone: string): HistoryRecord
     ...(!authoredName ? { profileNameMissing: true } : {}),
     profileKey: profileUsageKey(name, beverage), beverage,
     dose: finiteMetric(shot.annotations?.actualDoseWeight) ?? finiteMetric(shot.workflow?.context?.targetDoseWeight) ?? finiteMetric(profile?.dose_weight),
-    yield: finiteMetric(shot.annotations?.actualYield), duration: null,
+    yield: finiteMetric(shot.annotations?.actualYield), duration: null, tds: historyTdsFromShot(shot),
     signature: canonical({ timestamp: shot.timestamp, workflow: shot.workflow, annotations: shot.annotations, stopReason: shot.stopReason, metadata: shot.metadata }),
   }
 }
@@ -194,7 +196,7 @@ export function validHistoryCache(value: unknown, source: string): value is Hist
   if ((value.total as number) < value.records.length || (value.omitted as number) < 0) return false
   const metric = (v: unknown) => v === null || finiteMetric(v) !== null
   const records = value.records
-  if (!records.every(r => plain(r) && typeof r.id === 'string' && r.id && typeof r.timestamp === 'string' && Number.isFinite(Date.parse(r.timestamp)) && typeof r.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(r.date) && typeof r.profile === 'string' && typeof r.profileKey === 'string' && typeof r.signature === 'string' && ['espresso', 'pourover', 'other', 'excluded'].includes(r.beverage as string) && metric(r.dose) && metric(r.yield) && metric(r.duration) && Number.isInteger(r.weekday) && Number(r.weekday) >= 0 && Number(r.weekday) < 7 && Number.isInteger(r.hour) && Number(r.hour) >= 0 && Number(r.hour) < 24 && Number.isInteger(r.minute) && Number(r.minute) >= 0 && Number(r.minute) < 60)) return false
+  if (!records.every(r => plain(r) && typeof r.id === 'string' && r.id && typeof r.timestamp === 'string' && Number.isFinite(Date.parse(r.timestamp)) && typeof r.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(r.date) && typeof r.profile === 'string' && typeof r.profileKey === 'string' && typeof r.signature === 'string' && ['espresso', 'pourover', 'other', 'excluded'].includes(r.beverage as string) && metric(r.dose) && metric(r.yield) && metric(r.duration) && validHistoryTdsField(r) && Number.isInteger(r.weekday) && Number(r.weekday) >= 0 && Number(r.weekday) < 7 && Number.isInteger(r.hour) && Number(r.hour) >= 0 && Number(r.hour) < 24 && Number.isInteger(r.minute) && Number(r.minute) >= 0 && Number(r.minute) < 60)) return false
   const ids = new Set(records.map(r => r.id))
   if (ids.size !== records.length) return false
   return Object.entries(value.details).every(([id, detail]) => ids.has(id) && plain(detail) && detail.id === id && typeof detail.profileName === 'string' && typeof detail.totalTime === 'string' && typeof detail.totalYield === 'string' && (!detail.points || Array.isArray(detail.points)))

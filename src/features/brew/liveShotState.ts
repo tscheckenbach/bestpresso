@@ -36,6 +36,47 @@ export interface ShotTimeline {
   elapsedMs: number
 }
 
+export type LiveHoldUtilitySource = 'machine' | null
+
+interface LiveHoldSurface {
+  visible: boolean
+  heldByUser: boolean
+}
+
+const MANUAL_UTILITY_STATES = new Set(['hotwater', 'steam', 'flush'])
+
+/**
+ * Decides whether an existing live surface may be replaced. Outside the
+ * post-shot hold, routing keeps its former behaviour. During the hold only an
+ * explicit Close, a newly entered espresso state, or a utility state observed
+ * directly from the machine may replace the finished pull.
+ */
+export function canDisplaceLiveBrew(
+  heldByUser: boolean,
+  previousMachineState: string | null,
+  nextMachineState: string,
+  utilitySource: LiveHoldUtilitySource,
+) {
+  if (!heldByUser) return true
+  const previous = previousMachineState?.toLowerCase() ?? null
+  const next = nextMachineState.toLowerCase()
+  if (next === 'closed') return true
+  if (next === 'espresso' && previous !== 'espresso') return true
+  return utilitySource === 'machine' && MANUAL_UTILITY_STATES.has(next)
+}
+
+/** Pure state transition shared by every path that hides the live surface. */
+export function displaceLiveBrew<T extends LiveHoldSurface>(
+  current: T,
+  previousMachineState: string | null,
+  nextMachineState: string,
+  utilitySource: LiveHoldUtilitySource,
+): T {
+  return canDisplaceLiveBrew(current.heldByUser, previousMachineState, nextMachineState, utilitySource)
+    ? { ...current, visible: false, heldByUser: false }
+    : current
+}
+
 const snapshotState = (snapshot: SnapshotWithState) => (typeof snapshot.state === 'string' ? snapshot.state : snapshot.state?.state)?.toLowerCase()
 
 export function isEspressoExtractionSnapshot(snapshot: SnapshotWithState, shotInProgress = false) {

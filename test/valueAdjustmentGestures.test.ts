@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { appendNumericKey, gestureIncrement, maximumGesturePointers, normalizedAdjustmentValue, normalizedNumericDraft, numericDraftRangeIssue, removeNumericKey } from '../src/components/ValueAdjustment/valueAdjustmentGestures.ts'
+import { appendNumericKey, formatSuggestion, gestureIncrement, linkedVariantValue, maximumGesturePointers, normalizedAdjustmentValue, normalizedNumericDraft, numericDraftRangeIssue, removeNumericKey } from '../src/components/ValueAdjustment/valueAdjustmentGestures.ts'
 import { VALUE_ADJUSTMENTS } from '../src/domain/valueAdjustments.ts'
 
 test('ruler snapping cannot exceed the Fahrenheit steam temperature bound', () => {
@@ -9,6 +9,15 @@ test('ruler snapping cannot exceed the Fahrenheit steam temperature bound', () =
   assert.equal(normalizedAdjustmentValue(400, request), 338)
   assert.equal(normalizedAdjustmentValue(274, request), 275)
   assert.equal(normalizedAdjustmentValue(300, request), 301)
+})
+
+test('a whole-number preset drops the decimal, except for the grind metric, which always keeps one (device test finding 10)', () => {
+  assert.equal(formatSuggestion(18, 'decimal', 'dose'), '18')
+  assert.equal(formatSuggestion(18.5, 'decimal', 'dose'), '18.5')
+  assert.equal(formatSuggestion(6, 'decimal', 'grindSetting'), '6.0')
+  assert.equal(formatSuggestion(0.8, 'decimal', 'grindSetting'), '0.8')
+  assert.equal(formatSuggestion(6, 'decimal'), '6', 'unknown/absent suggestionKey keeps the old whole-number behaviour')
+  assert.equal(formatSuggestion(36, 'integer', 'grindSetting'), '36', 'integer mode never gets a decimal, regardless of key')
 })
 
 test('clamping preserves existing whole-step and decimal adjustments', () => {
@@ -62,6 +71,17 @@ test('direct numeric entry reports values outside the allowed range', () => {
   assert.equal(numericDraftRangeIssue('-1', 0, 2500), 'below')
   assert.equal(numericDraftRangeIssue('2500', 0, 2500), null)
   assert.equal(numericDraftRangeIssue('2500.1', 0, 2500), 'above')
+})
+
+test('carries a value between linked variants such as EG-1 Weber and Ring (next = current - fromOffset + toOffset)', () => {
+  const close = (actual: number, expected: number) => assert.ok(Math.abs(actual - expected) < 1e-9, `${actual} !== ${expected}`)
+  close(linkedVariantValue(6.0, 5, 0), 1.0)
+  close(linkedVariantValue(1.0, 0, 5), 6.0)
+  close(linkedVariantValue(5.8, 5, 0), 0.8)
+  close(linkedVariantValue(0.7, 0, 4.5), 5.2)
+  // The caller (ValueAdjustmentProvider.selectVariant) always rounds the result through
+  // normalizedAdjustmentValue, which absorbs float noise like 5.8 - 5 = 0.7999999999999998.
+  assert.equal(normalizedAdjustmentValue(linkedVariantValue(5.8, 5, 0), { min: 0, max: 2505, step: 0.1, mode: 'decimal' }), 0.8)
 })
 
 test('in-app keypad replaces the selected value and keeps one decimal separator', () => {
