@@ -10,7 +10,8 @@ import { homeInsightSummary } from './homeInsightSummary'
 
 const emptyRecords: HistoryRecord[] = []
 
-function InsightsHomeComponent({ data, onOpen, onLatest }: { data: ShotInsights; onOpen: () => void; onLatest: (id: string) => void }) {
+/** `week` is the 7-day summary, `latest` the newest shot; the home screen places them separately. */
+function InsightsHomeComponent({ part, data, onOpen, onLatest }: { part: 'week' | 'latest'; data: ShotInsights; onOpen: () => void; onLatest: (id: string) => void }) {
   useLanguage()
   const cache = data.cache
   const timezone = useMemo(() => cache?.timezone ?? Intl.DateTimeFormat().resolvedOptions().timeZone, [cache?.timezone])
@@ -22,8 +23,8 @@ function InsightsHomeComponent({ data, onOpen, onLatest }: { data: ShotInsights;
   const detail = latest && cache?.details[latest.id]
   const complete = coversWindow(cache, window, data.now)
   const status = historyStatus(!!cache, !!data.error, complete)
-  return <section className="ins-theme ins-home-entry" aria-label={t('insights.home.sectionAriaLabel')}>
-    <button className="ins-entry-card ins-entry-insight" onClick={onOpen} aria-label={t('insights.home.openInsightsAriaLabel')} aria-describedby="ins-home-period-context">
+  return <section className={`ins-theme ins-home-entry ins-home-entry--${part}`} aria-label={t('insights.home.sectionAriaLabel')}>
+    {part === 'week' ? <button className="ins-entry-card ins-entry-insight" onClick={onOpen} aria-label={t('insights.home.openInsightsAriaLabel')} aria-describedby="ins-home-period-context">
       <span id="ins-home-period-context" className="ins-sr">{t('insights.home.periodContext', { coverage: summary.yieldCoverage, count: summary.count })}</span>
       <div className="ins-entry-content">
       <div className="ins-entry-week" role="img" aria-label={daily.map(d => t('insights.home.dayAriaLabel', { weekday: weekdayShort(d.weekday), date: dateLabel(d.date), count: d.count })).join('; ')}>
@@ -32,14 +33,13 @@ function InsightsHomeComponent({ data, onOpen, onLatest }: { data: ShotInsights;
       <div className="ins-entry-summary"><strong>{t('insights.home.periodLine1')}<br/>{' '}{t('insights.home.periodLine2')}</strong><span className="ins-entry-metric"><span>{cache ? summary.count : '—'}</span><small>{complete ? t('insights.home.shotsLabel') : t('insights.home.cachedShotsLabel')}</small></span><span className="ins-entry-metric"><span>{summary.averageYield !== null ? formatDecimal(summary.averageYield, 1) : '—'}{summary.averageYield !== null && <small className="ins-entry-unit"> g</small>}</span><small>{t('insights.home.avgYield')}</small></span></div>
       {status && <span className="ins-entry-status">{status}</span>}
       </div>
-    </button>
-    <button className="ins-entry-card ins-entry-latest" onClick={() => latest ? onLatest(latest.id) : onOpen()} aria-label={latest ? t('insights.home.openLatestShotAriaLabel', { name: latestName }) : t('insights.home.openBrewHistoryAriaLabel')}>
+    </button> : <button className="ins-entry-card ins-entry-latest" onClick={() => latest ? onLatest(latest.id) : onOpen()} aria-label={latest ? t('insights.home.openLatestShotAriaLabel', { name: latestName }) : t('insights.home.openBrewHistoryAriaLabel')}>
       <div className="ins-entry-latest-content">
-      <div className="ins-entry-shot-chart">{detail?.points?.length ? <MiniShotChart shot={detail}/> : <span className="ins-entry-placeholder" role="status">{latest ? latestChartMessage(data.latestChartStatus) : cache ? t('insights.home.noSavedBrews') : t('insights.home.waitingForHistory')}</span>}</div>
+      <div className="ins-entry-shot-chart">{detail?.points?.length ? <MiniShotChart shot={detail} full/> : <span className="ins-entry-placeholder" role="status">{latest ? latestChartMessage(data.latestChartStatus) : cache ? t('insights.home.noSavedBrews') : t('insights.home.waitingForHistory')}</span>}</div>
       {latest && <span className="ins-entry-recipe">{shotRecipeLabel(latest)}</span>}
       <div className="ins-entry-shot-caption"><strong>{latestName}</strong><time dateTime={latest?.timestamp}>{latest ? t('insights.home.dateTimeLabel', { date: dateLabel(latest.date), time: timeLabel(latest) }) : t('insights.common.savedInDecaid')}</time></div>
       </div>
-    </button>
+    </button>}
   </section>
 }
 

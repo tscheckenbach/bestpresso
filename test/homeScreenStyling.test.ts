@@ -82,10 +82,8 @@ test('preserves contrast and semantic steam colors on the home screen', () => {
   assert.match(styles, /\.app-shell \.utility-card--steam\.utility-card--steam-off \.metric:first-child \.metric__reading \{\s*color:#707070;/)
 })
 
-test('keeps profile metrics in four stable columns while profile values change', () => {
-  assert.match(styles, /\.brew-panel \{ --brew-panel-inline-padding:24px; --brew-metrics-inline-adjustment:2\.4px;/)
-  assert.match(styles, /\.brew-metrics \{ width:calc\(100% \+ var\(--brew-panel-inline-padding\) \+ var\(--brew-panel-inline-padding\)\); display:grid; grid-template-columns:repeat\(4,minmax\(0,1fr\)\);/)
-  assert.match(styles, /\.brew-metrics \{[^}]*margin-inline:calc\(0px - var\(--brew-panel-inline-padding\)\); padding:0 calc\(5% \+ var\(--brew-metrics-inline-adjustment\)\);/)
+test('keeps profile metrics in two stable columns while profile values change', () => {
+  assert.match(styles, /\.brew-metrics \{ display:grid; grid-template-columns:repeat\(2,minmax\(0,1fr\)\);/)
   assert.match(styles, /\.brew-metrics \.metric \{[^}]*width:100%;[^}]*text-align:center;/)
   assert.match(styles, /\.brew-metrics \.metric__label \{ position:absolute; left:50%; top:0; transform:translateX\(-50%\); \}/)
   assert.doesNotMatch(styles, /\.brew-metrics \.metric:(?:first-child|nth-child\(4\))/)
@@ -172,3 +170,18 @@ test('constrains the live title and chart to one fixed-width grid track', () => 
   assert.match(styles, /\.live-shot-chart \{[^}]*width:100%; max-width:100%;[^}]*min-width:0;[^}]*overflow:hidden;/)
   assert.match(styles, /\.live-shot-chart svg \{[^}]*width:100%; max-width:100%;/)
 })
+
+test('home shows the latest shot under the profiles and the recipe values in the bottom row', () => {
+  const shell = readFileSync(new URL('../src/app/AppShell.tsx', import.meta.url), 'utf8')
+  assert.match(shell, /latestShot=\{latestEntry \?\?/)
+  assert.match(brewingPanel, /className="brew-panel__latest">\{latestShot\}<\/div>\s*<\/section>\s*<div className="recipe-card">\s*<div className="brew-metrics"/)
+  assert.match(styles, /\.recipe-card \{ grid-column:3; grid-row:3;/)
+})
+
+test('the large latest-shot chart draws every series of the shot detail chart', () => {
+  const chart = readFileSync(new URL('../src/features/history/MiniShotChart.tsx', import.meta.url), 'utf8')
+  const home = readFileSync(new URL('../src/features/insights/InsightsHome.tsx', import.meta.url), 'utf8')
+  assert.match(home, /<MiniShotChart shot=\{detail\} full\/>/)
+  for (const series of ['pressure', 'flow', 'temperature', 'weight', 'target-pressure', 'target-flow']) assert.match(chart, new RegExp(`chart-line--${series}`))
+})
+

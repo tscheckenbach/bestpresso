@@ -17,6 +17,7 @@ test('history thumbnails cache smoothing and static chart paths', () => {
   assert.match(historyChart, /useMemo\(\(\) => smoothShotTelemetry\(points\)/)
   assert.match(historyChart, /useMemo\(\(\) => snapshotPath\(displayPoints, 'pressure'/)
   assert.match(historyChart, /useMemo\(\(\) => snapshotPath\(displayPoints, 'flow'/)
-  assert.match(historyChart, /useMemo\(\(\) => snapshotPath\(points, 'weightFlow', 6/)
+  assert.match(historyChart, /useMemo\(\(\) => snapshotPath\(points, 'weightFlow', full \? 12 : 6/)
+  for (const key of ['temperature', 'targetPressure', 'targetFlow']) assert.match(historyChart, new RegExp(`useMemo\\(\\(\\) => full \\? snapshotPath\\(\\w+, '${key}'`))
   assert.match(historyChart, /export const MiniShotChart = memo\(MiniShotChartComponent\)/)
 })

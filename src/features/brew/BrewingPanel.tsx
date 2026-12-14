@@ -1,5 +1,5 @@
 import { memo, useEffect, useLayoutEffect, useRef, useState } from 'react'
-import type { CSSProperties, KeyboardEvent, PointerEvent } from 'react'
+import type { CSSProperties, KeyboardEvent, PointerEvent, ReactNode } from 'react'
 import { localizeDecimalText, t, useLanguage } from '../../i18n/index.ts'
 import { Metric } from '../../components/Metric/Metric'
 import type { MetricEdit } from '../../components/Metric/Metric'
@@ -29,7 +29,7 @@ interface CarouselDrag {
   moved: boolean
 }
 
-function BrewingPanelComponent({ profiles, activeProfileId, settingsDisabled, demoMode = false, onUpdateProfile, onSelectProfile, onStartDemoBrew, onManageProfiles }: { profiles: BrewProfile[]; activeProfileId?: string; settingsDisabled?: boolean; demoMode?: boolean; onUpdateProfile: (profileId: string, setting: EditableProfileSetting, value: number) => void; onSelectProfile: (profileId: string) => Promise<boolean>; onStartDemoBrew?: (profileId: string) => void; onManageProfiles: () => void }) {
+function BrewingPanelComponent({ latestShot, profiles, activeProfileId, settingsDisabled, demoMode = false, onUpdateProfile, onSelectProfile, onStartDemoBrew, onManageProfiles }: { latestShot?: ReactNode; profiles: BrewProfile[]; activeProfileId?: string; settingsDisabled?: boolean; demoMode?: boolean; onUpdateProfile: (profileId: string, setting: EditableProfileSetting, value: number) => void; onSelectProfile: (profileId: string) => Promise<boolean>; onStartDemoBrew?: (profileId: string) => void; onManageProfiles: () => void }) {
   useLanguage()
   const { preferences } = useBestpressoPreferences()
   const temperatureUnit = preferences.temperatureUnit
@@ -247,7 +247,7 @@ function BrewingPanelComponent({ profiles, activeProfileId, settingsDisabled, de
     if (event.key === 'ArrowLeft') selectRelative(-1)
   }
 
-  return <section className="brew-panel">
+  return <><section className="brew-panel">
     <div ref={carousel} className={`profile-carousel${dragProgress !== 0 ? ' profile-carousel--dragging' : ''}`} aria-label={t('brew.panel.carouselAriaLabel')} aria-roledescription={t('common.accessibility.carousel')} tabIndex={0} onKeyDown={handleKeyDown} onPointerDown={handlePointerDown} onPointerMove={handlePointerMove} onPointerUp={handlePointerUp} onPointerCancel={cancelPointerGesture} onContextMenu={demoMode ? (event) => event.preventDefault() : undefined}>
       {profiles.map((profile, index) => {
         const offset = wrappedProfileOffset(index, activeIndex - dragProgress, profiles.length)
@@ -273,13 +273,16 @@ function BrewingPanelComponent({ profiles, activeProfileId, settingsDisabled, de
       })}
     </div>
     <button className="manage-profiles" type="button" onClick={onManageProfiles}>{t('brew.panel.seeAllProfiles')}</button>
+    <div className="brew-panel__latest">{latestShot}</div>
+  </section>
+  <div className="recipe-card">
     <div className="brew-metrics" aria-live="polite">
       <Metric metric={{ label: t('brew.panel.metricTemp'), value: formatTemperatureValue(activeProfile.temperature, temperatureUnit), unit: temperatureUnitLabel(temperatureUnit) }} edit={editProfileSetting('temperature')} />
       <Metric metric={{ label: t('brew.metric.grindSize'), value: grindReadout.value, subtext: grindReadout.subtext }} edit={grindEdit} />
       <Metric metric={{ label: t('brew.metric.dose'), value: activeProfile.dose, unit: 'g' }} edit={editProfileSetting('dose')} />
       <Metric metric={{ label: t('brew.metric.yield'), value: activeProfile.targetYield, unit: Number.isFinite(Number(activeProfile.targetYield)) ? 'g' : undefined, subtext: ratio, subtextVariant: 'pill' }} reserveSubtext edit={editProfileSetting('targetYield', yieldValueHint, fixedYieldSuggestions)} />
     </div>
-  </section>
+  </div></>
 }
 
 export const BrewingPanel = memo(BrewingPanelComponent)
